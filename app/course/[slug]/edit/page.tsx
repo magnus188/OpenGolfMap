@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { CourseEditor, type EditorFeature } from "@/components/CourseEditor";
 import { compile } from "@/lib/compiler";
+import { fairwayMapperUrl } from "@/lib/fairwaymapper";
 import { loadCourse } from "@/lib/opencourse/storage";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function CourseEditPage({
         slug={course.slug}
         lat={course.location.lat}
         lng={course.location.lng}
+        fairwayMapperUrl={fairwayMapperUrl(course)}
         model={model}
         features={features}
         overrides={course.overrides ?? {}}

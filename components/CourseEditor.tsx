@@ -20,6 +20,8 @@ interface Props {
   slug: string;
   lat: number;
   lng: number;
+  /** Deep link to this course in the FairwayMapper editor. */
+  fairwayMapperUrl: string;
   model: RenderModel;
   features: EditorFeature[];
   overrides: Record<string, FeatureOverride>;
@@ -43,7 +45,15 @@ function osmUrl(osmId: string): string {
   return `https://www.openstreetmap.org/${osmId}`;
 }
 
-export function CourseEditor({ slug, lat, lng, model, features, overrides }: Props) {
+export function CourseEditor({
+  slug,
+  lat,
+  lng,
+  fairwayMapperUrl,
+  model,
+  features,
+  overrides,
+}: Props) {
   const router = useRouter();
   const theme = getTheme("garmin");
   const holeNumbers = model.holes.map((h) => h.number);
@@ -123,12 +133,12 @@ export function CourseEditor({ slug, lat, lng, model, features, overrides }: Pro
           Edit geometry in OSM iD ↗
         </a>
         <a
-          href="https://fairwaymapper.com"
+          href={fairwayMapperUrl}
           target="_blank"
           rel="noreferrer"
           className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 hover:bg-neutral-50"
         >
-          FairwayMapper ↗
+          Edit in FairwayMapper ↗
         </a>
         <button
           onClick={reimport}

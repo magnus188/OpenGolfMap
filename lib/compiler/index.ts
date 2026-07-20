@@ -140,15 +140,6 @@ function arcSegment(
   return `M ${fmt(ax)} ${fmt(ay)} A ${fmt(r)} ${fmt(r)} 0 0 1 ${fmt(bx)} ${fmt(by)}`;
 }
 
-/** Pin flag: pole with a pennant, drawn upright in final (rotated) coords.
- *  `s` scales with the hole span so the flag stays visible on long holes. */
-function flagPath(x: number, y: number, s: number): string {
-  return (
-    `M ${fmt(x)} ${fmt(y)} L ${fmt(x)} ${fmt(y - 22 * s)} ` +
-    `L ${fmt(x + 13 * s)} ${fmt(y - 17.5 * s)} L ${fmt(x)} ${fmt(y - 13 * s)} Z`
-  );
-}
-
 function centroidLngLat(features: GolfFeature[]): Pt {
   const c = turf.centroid(turf.featureCollection(features as Feature[]));
   const [lng, lat] = c.geometry.coordinates;
@@ -249,14 +240,6 @@ function compileHole(
     clip = rings.map((r) => ringToPath(r, true)).join(" ");
   }
 
-  // Theme-unit estimate (span/400) for physical-size icons like the pin flag.
-  const kEst = Number.isFinite(corridorBounds.minX)
-    ? Math.max(
-        corridorBounds.maxX - corridorBounds.minX,
-        corridorBounds.maxY - corridorBounds.minY
-      ) / 400
-    : 1;
-
   // Build render features + frame bounds from core kinds only.
   const rendered: RenderFeature[] = [];
   const coreBounds = emptyBounds();
@@ -274,18 +257,18 @@ function compileHole(
       }
 
     let d: string;
+    let anchor: { x: number; y: number } | undefined;
     if (pf.isPoint) {
       const [cx, cy] = rings[0][0];
-      // Pins get a proper flag; other point features stay dots.
-      d =
-        pf.kind === "pin"
-          ? flagPath(cx, cy, Math.max(0.8, kEst))
-          : circlePath(cx, cy, 2.5);
+      // Pins are drawn as a themed flag icon anchored on this point; `d`
+      // stays a tiny fallback dot for any consumer that only reads paths.
+      d = circlePath(cx, cy, pf.kind === "pin" ? 1 : 2.5);
+      if (pf.kind === "pin") anchor = { x: cx, y: cy };
     } else {
       d = rings.map((r) => ringToPath(r, pf.closed)).join(" ");
     }
     if (!d) continue;
-    const rf: RenderFeature = { kind: pf.kind, d, closed: pf.closed };
+    const rf: RenderFeature = { kind: pf.kind, d, closed: pf.closed, anchor };
     rendered.push(rf);
 
     if (pf.kind === "tee") {
@@ -335,6 +318,19 @@ function compileHole(
   // Labels in rotated space.
   const teeR = orient ? applyRot(orient.tee) : null;
   const greenR = orient ? applyRot(orient.green) : null;
+
+  // Garmin-style course maps always show a flag on the green; OSM rarely
+  // tags an explicit golf=pin point (the real cup moves daily), so fall
+  // back to the green's own centre when the source data has none.
+  if (greenR && !rendered.some((r) => r.kind === "pin")) {
+    rendered.push({
+      kind: "pin",
+      d: circlePath(greenR[0], greenR[1], 1),
+      closed: true,
+      anchor: { x: greenR[0], y: greenR[1] },
+    });
+  }
+
   const line = features.find((f) => f.properties.kind === "hole_line");
   // Only report a distance when it is trustworthy: from the play-line, or from a
   // real tee feature — not from a fairway-centroid orientation proxy.

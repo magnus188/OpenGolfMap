@@ -77,6 +77,12 @@ export interface OpenCourse {
       queriedAt: string;
       /** [south, west, north, east] */
       bbox: [number, number, number, number];
+      /**
+       * The course's own OSM element (its leisure=golf_course node/way/
+       * relation). Enables area-scoped re-imports and deep links into
+       * external editors (FairwayMapper).
+       */
+      element?: { type: "node" | "way" | "relation"; id: number };
     };
   };
   /** May be sparse where OSM lacks per-hole data. */

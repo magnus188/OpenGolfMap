@@ -29,6 +29,7 @@ export async function POST(
   }
 
   try {
+    const element = course.source.osm?.element;
     const result = await importCourse({
       name: course.name,
       slug: course.slug,
@@ -36,6 +37,10 @@ export async function POST(
       lng: course.location.lng,
       bbox,
       country: course.location.country,
+      // Stored course element makes the refresh area-scoped (excludes
+      // neighbouring courses) instead of falling back to the raw bbox.
+      osmType: element?.type,
+      osmId: element?.id,
     });
     return NextResponse.json(result);
   } catch (err) {

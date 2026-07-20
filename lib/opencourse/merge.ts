@@ -494,6 +494,49 @@ function clusterWithoutHoleLines(
   }
 }
 
+type OsmElement = NonNullable<
+  NonNullable<OpenCourse["source"]["osm"]>["element"]
+>;
+
+/**
+ * Find the course's own leisure=golf_course element in the raw OSM data (bbox
+ * queries include it; it is dropped from features by classify). A bbox can
+ * cover neighbouring courses, so prefer the polygon containing the course
+ * location, then the largest.
+ */
+function detectCourseElement(
+  osmGeo: FeatureCollection<Geometry, Record<string, unknown>>,
+  location: { lat: number; lng: number }
+): OsmElement | undefined {
+  const point = turf.point([location.lng, location.lat]);
+  let best: { el: OsmElement; area: number; contains: boolean } | null = null;
+  for (const f of osmGeo.features) {
+    const tags = (f.properties?.tags ?? f.properties) as Tags | undefined;
+    if (tags?.leisure !== "golf_course") continue;
+    const m = osmIdOf(f as Feature)?.match(/^(node|way|relation)\/(\d+)$/);
+    if (!m) continue;
+    let contains = false;
+    try {
+      contains = turf.booleanPointInPolygon(point, f as never);
+    } catch {
+      // Not a polygon (node / open way) — area + contains stay falsy.
+    }
+    const cand = {
+      el: { type: m[1] as OsmElement["type"], id: Number(m[2]) },
+      area: safeArea(f as Feature<Geometry>),
+      contains,
+    };
+    if (
+      !best ||
+      (cand.contains && !best.contains) ||
+      (cand.contains === best.contains && cand.area > best.area)
+    ) {
+      best = cand;
+    }
+  }
+  return best?.el;
+}
+
 /**
  * Merge an OSM-derived GeoJSON FeatureCollection into an OpenCourse document.
  * Idempotent: re-running with the same OSM data replaces features/holes rather
@@ -623,6 +666,12 @@ export function mergeOsm(
       osm: {
         queriedAt: new Date().toISOString(),
         bbox: bbox ?? course.source.osm?.bbox ?? [0, 0, 0, 0],
+        // A stored element (user-selected at import) wins; detection backfills
+        // courses imported before elements were recorded. Area-scoped queries
+        // omit the golf_course polygon, so detection only fires on bbox runs.
+        element:
+          course.source.osm?.element ??
+          detectCourseElement(osmGeo, course.location),
       },
     },
     metadata: {

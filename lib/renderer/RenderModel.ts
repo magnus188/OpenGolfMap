@@ -12,6 +12,12 @@ export interface RenderFeature {
   closed: boolean;
   /** For tees: the tee's label ("championship", "yellow", "Tee 2", …). */
   label?: string;
+  /**
+   * For pins: the flag's ground position in the hole's local coordinate
+   * space. The renderer draws a themed flag icon at this point (sized off
+   * the hole's own scale) instead of using `d`/fill/stroke directly.
+   */
+  anchor?: { x: number; y: number };
 }
 
 /** A selectable teeing ground on a hole. */

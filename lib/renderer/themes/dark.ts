@@ -18,7 +18,7 @@ export const darkTheme: Theme = {
     green: { fill: "#74b657", stroke: "#8fd06f", strokeWidth: 1 },
     tee: { fill: "#63a03f", stroke: "#eaf5e2", strokeWidth: 1 },
     hole_line: { stroke: "#e8f2ff", strokeWidth: 1.4, dash: "5 4", opacity: 0.9 },
-    pin: { fill: "#ff5252", stroke: "#ffffff", strokeWidth: 0.9 },
+    pin: { fill: "#ff5252", stroke: "#ffffff", strokeWidth: 0.9, poleColor: "#ffffff" },
   },
   labels: {
     hole: {

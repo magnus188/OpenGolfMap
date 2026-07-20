@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { searchGolfCourses, searchPlaces } from "@/lib/photon";
+import { searchGolfCoursesNominatim } from "@/lib/nominatim";
 
 export const runtime = "nodejs";
 
@@ -10,7 +11,15 @@ export async function GET(request: Request) {
     return NextResponse.json({ results: [] });
   }
   try {
-    const results = await searchGolfCourses(q);
+    let results = await searchGolfCourses(q);
+    if (results.length === 0) {
+      // Photon's public index lags OSM by days; Nominatim sees edits within
+      // minutes, so freshly mapped courses still show up. Best-effort only —
+      // a Nominatim outage shouldn't fail the whole search.
+      try {
+        results = await searchGolfCoursesNominatim(q);
+      } catch {}
+    }
     // No golf course found: offer general places so the user can create the
     // course at the right location. Course names often prefix the place
     // ("Foo Golf Club Lillehammer"), so fall back to the trailing words.

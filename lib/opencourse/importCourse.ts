@@ -64,6 +64,11 @@ export async function importCourse(params: ImportParams): Promise<ImportResult> 
     });
 
   const merged = mergeOsm(base, geo, params.bbox);
+  // The caller-supplied element (user-picked search result) beats merge-time
+  // detection — a bbox can contain a neighbouring course's polygon.
+  if (params.osmType && params.osmId != null) {
+    merged.source.osm!.element = { type: params.osmType, id: params.osmId };
+  }
   await saveCourse(merged);
 
   return {

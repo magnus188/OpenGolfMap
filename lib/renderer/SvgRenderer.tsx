@@ -39,6 +39,10 @@ function renderEl(el: SvgElement, i: number) {
       return <rect key={i} {...props} />;
     case "path":
       return <path key={i} {...props} />;
+    case "circle":
+      return <circle key={i} {...props} />;
+    case "line":
+      return <line key={i} {...props} />;
     case "text":
       return (
         <text key={i} {...props}>
@@ -64,11 +68,40 @@ export function SvgRenderer({ hole, theme, selectedTee, className }: Props) {
       role="img"
       aria-label={`Hole ${hole.number}`}
     >
-      {doc.clip && (
+      {(doc.clip || doc.patterns.length > 0 || doc.gradients.length > 0) && (
         <defs>
-          <clipPath id={doc.clip.id}>
-            <path d={doc.clip.d} />
-          </clipPath>
+          {doc.clip && (
+            <clipPath id={doc.clip.id}>
+              <path d={doc.clip.d} />
+            </clipPath>
+          )}
+          {doc.patterns.map((p) => (
+            <pattern
+              key={p.id}
+              id={p.id}
+              patternUnits="userSpaceOnUse"
+              width={p.width}
+              height={p.height}
+              patternTransform={p.transform}
+            >
+              {p.elements.map(renderEl)}
+            </pattern>
+          ))}
+          {doc.gradients.map((g) =>
+            g.type === "radial" ? (
+              <radialGradient key={g.id} id={g.id}>
+                {g.stops.map((s, i) => (
+                  <stop key={i} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+                ))}
+              </radialGradient>
+            ) : (
+              <linearGradient key={g.id} id={g.id} x1="0" y1="0" x2="0" y2="1">
+                {g.stops.map((s, i) => (
+                  <stop key={i} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+                ))}
+              </linearGradient>
+            )
+          )}
         </defs>
       )}
       {doc.base.map(renderEl)}

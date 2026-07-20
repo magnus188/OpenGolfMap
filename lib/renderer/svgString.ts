@@ -42,10 +42,32 @@ export function renderHoleSvg(
   const doc = buildSvgElements(hole, theme);
 
   const parts: string[] = [];
-  if (doc.clip) {
-    parts.push(
-      `  <defs><clipPath id="${doc.clip.id}"><path d="${esc(doc.clip.d)}"/></clipPath></defs>`
-    );
+  if (doc.clip || doc.patterns.length > 0 || doc.gradients.length > 0) {
+    parts.push("  <defs>");
+    if (doc.clip) {
+      parts.push(
+        `    <clipPath id="${doc.clip.id}"><path d="${esc(doc.clip.d)}"/></clipPath>`
+      );
+    }
+    for (const p of doc.patterns) {
+      parts.push(
+        `    <pattern id="${p.id}" patternUnits="userSpaceOnUse" ` +
+          `width="${p.width}" height="${p.height}" patternTransform="${esc(p.transform)}">`
+      );
+      for (const el of p.elements) parts.push(elToString(el, "      "));
+      parts.push("    </pattern>");
+    }
+    for (const g of doc.gradients) {
+      const tag = g.type === "radial" ? "radialGradient" : "linearGradient";
+      const dir = g.type === "linear" ? ` x1="0" y1="0" x2="0" y2="1"` : "";
+      parts.push(`    <${tag} id="${g.id}"${dir}>`);
+      for (const s of g.stops) {
+        const opacity = s.opacity != null ? ` stop-opacity="${s.opacity}"` : "";
+        parts.push(`      <stop offset="${s.offset}" stop-color="${esc(s.color)}"${opacity}/>`);
+      }
+      parts.push(`    </${tag}>`);
+    }
+    parts.push("  </defs>");
   }
   for (const el of doc.base) parts.push(elToString(el, "  "));
   if (doc.clip) {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import type { RenderModel } from "@/lib/renderer/RenderModel";
 import { SvgRenderer } from "@/lib/renderer/SvgRenderer";
 import { DEFAULT_THEME_ID, getTheme, themeList } from "@/lib/renderer/themes";
@@ -121,10 +120,6 @@ export function CourseViewer({ model }: Props) {
           {model.unassignedCount} feature(s) could not be assigned to a hole.
         </p>
       )}
-
-      <Link href="/" className="text-sm text-green-700 hover:underline">
-        ← Back to search
-      </Link>
     </div>
   );
 }

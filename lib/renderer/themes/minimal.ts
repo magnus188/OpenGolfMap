@@ -18,7 +18,7 @@ export const minimalTheme: Theme = {
     green: { fill: "#cfcfc7", stroke: "#9a9a92", strokeWidth: 1.2 },
     tee: { fill: "#7a7a72", stroke: "#ffffff", strokeWidth: 1 },
     hole_line: { stroke: "#555555", strokeWidth: 1.2, dash: "4 4" },
-    pin: { fill: "#222222", stroke: "#ffffff", strokeWidth: 0.6 },
+    pin: { fill: "#222222", stroke: "#ffffff", strokeWidth: 0.6, poleColor: "#333333" },
   },
   labels: {
     hole: {
