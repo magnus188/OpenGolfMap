@@ -67,6 +67,6 @@ export interface RenderHole {
 export interface RenderModel {
   course: { name: string; slug: string };
   holes: RenderHole[];
-  /** Features that could not be assigned to any hole. */
+  /** Golf-map source features intentionally left off every rendered hole. */
   unassignedCount: number;
 }

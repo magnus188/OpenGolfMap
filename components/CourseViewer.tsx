@@ -117,7 +117,8 @@ export function CourseViewer({ model }: Props) {
 
       {model.unassignedCount > 0 && (
         <p className="text-xs text-neutral-400">
-          {model.unassignedCount} feature(s) could not be assigned to a hole.
+          {model.unassignedCount} source golf feature(s) left off hole maps,
+          usually practice, duplicate, or course-edge data from OSM.
         </p>
       )}
     </div>

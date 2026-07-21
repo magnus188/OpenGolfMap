@@ -9,6 +9,13 @@ import type { Theme } from "./types";
  * a soft sheen on the green, bunkers and water so nothing reads as a flat
  * fill. The pin is a full icon (pole + windswept pennant), not a coloured
  * dot; see svgParts.buildPinIcon.
+ *
+ * Cartoonish styling: saturated, punchy flat fills with no outline between
+ * zones — fairway/green/bunker/water butt straight up against the rough,
+ * exactly like Garmin Golf's own course view (a white die-cut border was
+ * tried and looked wrong; real Garmin has none). The one exception is
+ * woodland, which is drawn almost entirely out of big overlapping "canopy"
+ * circles rather than a bordered fill, the way Garmin renders tree cover.
  */
 export const garminTheme: Theme = {
   id: "garmin",
@@ -61,22 +68,25 @@ export const garminTheme: Theme = {
       ],
     },
     {
-      // Tree canopies: staggered crown blobs, each with an offset light side.
-      // Crowns are small and dense so the area reads as woodland texture, not
-      // individual bubbles.
+      // Tree canopies: dense, overlapping "pom-pom" crowns that cover almost
+      // the whole tile, the way Garmin renders woodland as a mass of round
+      // treetops rather than a flat fill with a border.
       id: "canopy",
-      width: 30,
-      height: 30,
+      width: 26,
+      height: 26,
       elements: [
-        { tag: "circle", attrs: { cx: 7, cy: 6, r: 4.2, fill: "#4d7034" } },
-        { tag: "circle", attrs: { cx: 6.2, cy: 5.2, r: 3, fill: "#6b9349" } },
-        { tag: "circle", attrs: { cx: 21, cy: 11, r: 3.6, fill: "#4d7034" } },
-        { tag: "circle", attrs: { cx: 20.3, cy: 10.3, r: 2.5, fill: "#679048" } },
-        { tag: "circle", attrs: { cx: 12, cy: 20, r: 3.9, fill: "#4d7034" } },
-        { tag: "circle", attrs: { cx: 11.2, cy: 19.2, r: 2.7, fill: "#689148" } },
-        { tag: "circle", attrs: { cx: 25, cy: 25, r: 3.2, fill: "#557a3a" } },
-        { tag: "circle", attrs: { cx: 27, cy: 3, r: 2.4, fill: "#557a3a" } },
-        { tag: "circle", attrs: { cx: 2, cy: 27, r: 2.6, fill: "#557a3a" } },
+        { tag: "circle", attrs: { cx: 6, cy: 6, r: 6.4, fill: "#428134" } },
+        { tag: "circle", attrs: { cx: 19, cy: 4, r: 5.8, fill: "#3c7830" } },
+        { tag: "circle", attrs: { cx: 4, cy: 19, r: 5.6, fill: "#3c7830" } },
+        { tag: "circle", attrs: { cx: 18, cy: 18, r: 6.2, fill: "#428134" } },
+        { tag: "circle", attrs: { cx: 12, cy: 12, r: 5, fill: "#4d9040" } },
+        { tag: "circle", attrs: { cx: 25, cy: 12, r: 4.6, fill: "#3c7830" } },
+        { tag: "circle", attrs: { cx: 12, cy: 25, r: 4.6, fill: "#3c7830" } },
+        { tag: "circle", attrs: { cx: 5.5, cy: 6.5, r: 3.2, fill: "#5fa64e" } },
+        { tag: "circle", attrs: { cx: 18.5, cy: 4.5, r: 2.9, fill: "#57a046" } },
+        { tag: "circle", attrs: { cx: 18, cy: 18, r: 3.1, fill: "#5fa64e" } },
+        { tag: "circle", attrs: { cx: 3.5, cy: 19, r: 2.7, fill: "#57a046" } },
+        { tag: "circle", attrs: { cx: 12, cy: 12, r: 2.3, fill: "#6bb35a" } },
       ],
     },
     {
@@ -113,33 +123,33 @@ export const garminTheme: Theme = {
     // Soft dome on the green, brightest at the flag: turns a flat fill into
     // a subtle putting surface instead of a solid colour swatch.
     { id: "greenSheen", type: "radial", stops: [
-      { offset: 0, color: "#e2f5ae" },
-      { offset: 1, color: "#b9dd6e" },
+      { offset: 0, color: "#e8ffb0" },
+      { offset: 1, color: "#a9de5a" },
     ] },
-    // Shallow bowl for bunkers, pale centre fading to the rimmed edge.
+    // Shallow bowl for bunkers, pale centre fading to the golden rimmed edge.
     { id: "bunkerScoop", type: "radial", stops: [
-      { offset: 0, color: "#faf3d9" },
-      { offset: 1, color: "#ecdfae" },
+      { offset: 0, color: "#fff6da" },
+      { offset: 1, color: "#eccb7e" },
     ] },
     // Water gets a top-to-bottom depth gradient under its ripple texture.
     { id: "waterDepth", type: "linear", stops: [
-      { offset: 0, color: "#8ecdec" },
-      { offset: 1, color: "#4f93c2" },
+      { offset: 0, color: "#7dd0f5" },
+      { offset: 1, color: "#2f86c2" },
     ] },
   ],
   highlight: "#ffffff",
   arc: { stroke: "rgba(255,255,255,0.9)", strokeWidth: 1.1, dash: "5 4" },
   features: {
-    rough: { fill: "#82a052", opacity: 0.9, texture: "mottle" },
-    wood: { fill: "#5f8542", texture: "canopy" },
-    water: { fill: "#6cb7e3", gradient: "waterDepth", stroke: "#4d98c6", strokeWidth: 1, texture: "ripple" },
+    rough: { fill: "#7ea84a", texture: "mottle" },
+    wood: { fill: "#3c7830", texture: "canopy" },
+    water: { fill: "#4fb3e8", gradient: "waterDepth", texture: "ripple" },
     path: { stroke: "#a9a9a2", strokeWidth: 2.2 },
-    fairway: { fill: "#a9d05e", stroke: "#96bd4e", strokeWidth: 0.8, texture: "mow" },
-    bunker: { fill: "#f3ecc6", gradient: "bunkerScoop", stroke: "#dbcc98", strokeWidth: 0.8, texture: "sand" },
-    green: { fill: "#c6e77f", gradient: "greenSheen", stroke: "#a9cd60", strokeWidth: 1, texture: "stripes" },
-    tee: { fill: "#41611f", stroke: "#ffffff", strokeWidth: 1 },
-    hole_line: { stroke: "#ffffff", strokeWidth: 1.4, dash: "5 4", opacity: 0.95 },
-    pin: { fill: "#e5322e", stroke: "#ffffff", strokeWidth: 0.9, poleColor: "#ffffff" },
+    fairway: { fill: "#94cf47", texture: "mow" },
+    bunker: { fill: "#f2d68f", gradient: "bunkerScoop", texture: "sand" },
+    green: { fill: "#bce860", gradient: "greenSheen", texture: "stripes" },
+    tee: { fill: "#3a611c", stroke: "#ffffff", strokeWidth: 1.6 },
+    hole_line: { stroke: "#ffffff", strokeWidth: 1.6, dash: "5 4", opacity: 0.95 },
+    pin: { fill: "#f0342c", stroke: "#ffffff", strokeWidth: 1.1, poleColor: "#ffffff" },
   },
   labels: {
     hole: {

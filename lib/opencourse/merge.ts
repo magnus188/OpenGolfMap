@@ -1,6 +1,14 @@
 import * as turf from "@turf/turf";
 import type { Feature, FeatureCollection, Geometry, LineString } from "geojson";
 import { osmIdOf } from "@/lib/osm/toGeoJSON";
+import {
+  CORRIDOR_OUTLIER_CAPS,
+  TEE_LATERAL_CAP_METERS,
+} from "./assignmentRules";
+import {
+  holeNumberFromHoleLineTags,
+  holeRefFromFeatureTags,
+} from "./holeTags";
 import type {
   FeatureOverride,
   GolfKind,
@@ -68,53 +76,6 @@ export function classify(tags: Tags | undefined): GolfKind | null {
   return null;
 }
 
-function inHoleRange(n: number): number | undefined {
-  return Number.isFinite(n) && n >= 1 && n <= 36 ? n : undefined;
-}
-
-/** Parse a hole number from a golf=hole way's tags (ref, then name). */
-function holeNumberFromTags(tags: Tags): number | undefined {
-  for (const key of ["ref", "name"]) {
-    const v = tags[key];
-    if (!v) continue;
-    const m = v.match(/\d{1,2}/);
-    if (m) {
-      const n = inHoleRange(Number(m[0]));
-      if (n != null) return n;
-    }
-  }
-  return undefined;
-}
-
-/**
- * Many OSM golf features tag their owning hole directly — e.g. a bunker with
- * `ref=7` / `description="Hole 7 greenside bunker"`, or a fairway with `ref=6`.
- * This is far more reliable than spatial proximity, so we prefer it. Returns the
- * hole number when a feature explicitly names its hole.
- */
-export function holeRefFromFeatureTags(tags: Tags): number | undefined {
-  for (const key of ["ref", "hole", "golf:hole"]) {
-    const v = tags[key];
-    if (!v) continue;
-    const m = v.match(/^\s*(\d{1,2})\b/);
-    if (m) {
-      const n = inHoleRange(Number(m[1]));
-      if (n != null) return n;
-    }
-  }
-  // Free-text like "Hole 7 greenside bunker" or "9th Green".
-  for (const key of ["description", "name"]) {
-    const v = tags[key];
-    if (!v) continue;
-    const m = v.match(/hole\s*(\d{1,2})/i) ?? v.match(/^(\d{1,2})(?:st|nd|rd|th)\b/i);
-    if (m) {
-      const n = inHoleRange(Number(m[1]));
-      if (n != null) return n;
-    }
-  }
-  return undefined;
-}
-
 interface HoleAnchor {
   number: number;
   line: Feature<Geometry>;
@@ -162,8 +123,36 @@ function endpointsOf(line: Feature<Geometry>): LngLat[] {
   return [];
 }
 
+function firstSegmentOf(line: Feature<Geometry>): LngLat[] {
+  if (line.geometry.type !== "LineString") return [];
+  const c = line.geometry.coordinates;
+  return c.length >= 2 ? [c[0] as LngLat, c[1] as LngLat] : [];
+}
+
 function metersBetween(a: LngLat, b: LngLat): number {
   return turf.distance(turf.point(a), turf.point(b), { units: "meters" });
+}
+
+function projectLocal(point: LngLat, origin: LngLat): [number, number] {
+  const earthRadiusM = 6_378_137;
+  const deg2rad = Math.PI / 180;
+  const cosLat = Math.cos(origin[1] * deg2rad);
+  return [
+    (point[0] - origin[0]) * deg2rad * earthRadiusM * cosLat,
+    (point[1] - origin[1]) * deg2rad * earthRadiusM,
+  ];
+}
+
+function pointToAxisDistanceMeters(
+  point: LngLat,
+  start: LngLat,
+  next: LngLat
+): number {
+  const [px, py] = projectLocal(point, start);
+  const [nx, ny] = projectLocal(next, start);
+  const len = Math.hypot(nx, ny);
+  if (len < 1) return metersBetween(point, start);
+  return Math.abs(px * ny - py * nx) / len;
 }
 
 const ASSIGN_THRESHOLD_METERS = 250;
@@ -291,6 +280,7 @@ function assignWithHoleLines(
   for (const f of classified) {
     if (f.properties.hole != null) continue;
     if (f.properties.kind === "green") continue; // unmatched greens stay off-map
+    if (f.properties.kind === "hole_line") continue; // unnumbered play-lines are not neighbouring-hole features
     let best: { hole: number; dist: number } | null = null;
     for (const a of anchors) {
       const d = distanceToLine(f, a.line);
@@ -309,17 +299,6 @@ function assignWithHoleLines(
  * Greens and hole lines are exempt: green choice is handled by the stable
  * matching + dedupe, and the line *is* the reference.
  */
-const CORRIDOR_CAPS: Partial<Record<GolfKind, number>> = {
-  tee: 80,
-  pin: 80,
-  bunker: 110,
-  fairway: 160,
-  rough: 110,
-  wood: 110,
-  water: 130,
-  path: 110,
-};
-
 function pruneCorridorOutliers(
   classified: Feature<Geometry, GolfProps>[],
   anchors: HoleAnchor[]
@@ -353,6 +332,16 @@ function pruneCorridorOutliers(
     const kind = f.properties.kind;
     if (kind === "tee") {
       const s = startByHole.get(h);
+      const line = lineByHole.get(h);
+      const firstSegment = line ? firstSegmentOf(line) : [];
+      if (
+        s &&
+        firstSegment.length === 2 &&
+        pointToAxisDistanceMeters(fc, firstSegment[0], firstSegment[1]) >
+          TEE_LATERAL_CAP_METERS
+      ) {
+        return Infinity;
+      }
       return s ? metersBetween(fc, s) : distanceToLine(f, lineByHole.get(h)!);
     }
     if (kind === "pin") {
@@ -375,7 +364,7 @@ function pruneCorridorOutliers(
   for (const f of classified) {
     const h = f.properties.hole;
     if (h == null) continue;
-    const cap = CORRIDOR_CAPS[f.properties.kind];
+    const cap = CORRIDOR_OUTLIER_CAPS[f.properties.kind];
     if (cap == null) continue; // green / hole_line exempt
     if (!lineByHole.has(h)) continue;
     if (distFor(f, h) > cap) {
@@ -390,7 +379,7 @@ function pruneCorridorOutliers(
   for (const f of displaced) {
     const kind = f.properties.kind;
     if (kind !== "tee" && kind !== "pin") continue;
-    const cap = CORRIDOR_CAPS[kind]!;
+    const cap = CORRIDOR_OUTLIER_CAPS[kind]!;
     let best: { hole: number; dist: number } | null = null;
     for (const a of anchors) {
       const d = distFor(f, a.number);
@@ -579,7 +568,7 @@ export function mergeOsm(
     };
 
     if (kind === "hole_line" && tags) {
-      const number = holeNumberFromTags(tags);
+      const number = holeNumberFromHoleLineTags(tags);
       if (number != null) {
         props.hole = number;
         const list = holeCandidates.get(number) ?? [];

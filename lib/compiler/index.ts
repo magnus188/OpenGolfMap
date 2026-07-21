@@ -1,5 +1,14 @@
 import * as turf from "@turf/turf";
-import type { Feature, Geometry, Position } from "geojson";
+import type { Feature, Geometry, LineString, Position } from "geojson";
+import {
+  CORRIDOR_OUTLIER_CAPS,
+  TEE_LATERAL_CAP_METERS,
+  UNASSIGNED_WARNING_KINDS,
+} from "@/lib/opencourse/assignmentRules";
+import {
+  holeNumberFromHoleLineTags,
+  holeRefFromFeatureTags,
+} from "@/lib/opencourse/holeTags";
 import type { GolfKind, GolfProps, OpenCourse } from "@/lib/opencourse/schema";
 import type {
   RenderArc,
@@ -15,6 +24,7 @@ import { makeProjector, type Projector } from "./project";
 
 type GolfFeature = Feature<Geometry, GolfProps>;
 type Pt = [number, number];
+type LngLat = [number, number];
 
 /** Feature kinds used to frame the hole; surrounding sprawl (wood/water/rough
  *  far from the corridor) is clipped by the SVG viewport. */
@@ -144,6 +154,172 @@ function centroidLngLat(features: GolfFeature[]): Pt {
   const c = turf.centroid(turf.featureCollection(features as Feature[]));
   const [lng, lat] = c.geometry.coordinates;
   return [lng, lat];
+}
+
+function featureCentroidLngLat(f: GolfFeature): LngLat | null {
+  try {
+    return turf.centroid(f as Feature).geometry.coordinates as LngLat;
+  } catch {
+    return null;
+  }
+}
+
+function metersBetween(a: LngLat, b: LngLat): number {
+  return turf.distance(turf.point(a), turf.point(b), { units: "meters" });
+}
+
+function lineEndpoints(line: GolfFeature): { start: LngLat; end: LngLat } | null {
+  if (line.geometry.type !== "LineString") return null;
+  const coords = line.geometry.coordinates;
+  if (coords.length < 2) return null;
+  return {
+    start: coords[0] as LngLat,
+    end: coords[coords.length - 1] as LngLat,
+  };
+}
+
+function lineFirstSegment(line: GolfFeature): { start: LngLat; next: LngLat } | null {
+  if (line.geometry.type !== "LineString") return null;
+  const coords = line.geometry.coordinates;
+  if (coords.length < 2) return null;
+  return {
+    start: coords[0] as LngLat,
+    next: coords[1] as LngLat,
+  };
+}
+
+function pointToAxisDistanceMeters(
+  point: LngLat,
+  start: LngLat,
+  next: LngLat
+): number {
+  const proj = makeProjector(start[0], start[1]);
+  const [px, py] = proj.project(point[0], point[1]);
+  const [nx, ny] = proj.project(next[0], next[1]);
+  const len = Math.hypot(nx, ny);
+  if (len < 1) return metersBetween(point, start);
+  return Math.abs(px * ny - py * nx) / len;
+}
+
+function distanceToLine(f: GolfFeature, line: GolfFeature): number {
+  try {
+    return turf.pointToLineDistance(
+      turf.pointOnFeature(f as Feature),
+      line as Feature<LineString>,
+      { units: "meters" }
+    );
+  } catch {
+    return Infinity;
+  }
+}
+
+function safeLengthMeters(f: GolfFeature): number {
+  try {
+    return turf.length(f as Feature, { units: "meters" });
+  } catch {
+    return 0;
+  }
+}
+
+function longestFeature(features: GolfFeature[]): GolfFeature {
+  return features.reduce((best, f) =>
+    safeLengthMeters(f) > safeLengthMeters(best) ? f : best
+  );
+}
+
+/**
+ * Stored course files can predate assignment fixes or contain manual overrides.
+ * Render with one trustworthy play-line per hole: prefer a line explicitly
+ * tagged for this hole, otherwise keep at most one unnumbered fallback.
+ */
+function normalizeHoleFeatures(number: number, features: GolfFeature[]): GolfFeature[] {
+  const lines = features.filter((f) => f.properties.kind === "hole_line");
+  if (lines.length <= 1) return features;
+
+  const matching = lines.filter(
+    (f) => holeNumberFromHoleLineTags(f.properties.tags) === number
+  );
+  const unnumbered = lines.filter(
+    (f) => holeNumberFromHoleLineTags(f.properties.tags) == null
+  );
+  const keep =
+    matching.length > 0
+      ? longestFeature(matching)
+      : unnumbered.length > 0
+        ? longestFeature(unnumbered)
+        : null;
+
+  return features.filter(
+    (f) => f.properties.kind !== "hole_line" || (keep != null && f === keep)
+  );
+}
+
+function distanceFromHoleContext(
+  f: GolfFeature,
+  line: GolfFeature,
+  green: LngLat | null
+): number {
+  const fc = featureCentroidLngLat(f);
+  if (!fc) return Infinity;
+
+  const kind = f.properties.kind;
+  const endpoints = lineEndpoints(line);
+  if (kind === "tee" && endpoints) {
+    const firstSegment = lineFirstSegment(line);
+    if (
+      firstSegment &&
+      pointToAxisDistanceMeters(fc, firstSegment.start, firstSegment.next) >
+        TEE_LATERAL_CAP_METERS
+    ) {
+      return Infinity;
+    }
+    return metersBetween(fc, endpoints.start);
+  }
+  if (kind === "pin") {
+    let d = endpoints ? metersBetween(fc, endpoints.end) : Infinity;
+    if (green) d = Math.min(d, metersBetween(fc, green));
+    return d;
+  }
+
+  let d = distanceToLine(f, line);
+  if (green) d = Math.min(d, metersBetween(fc, green));
+  return d;
+}
+
+function pruneHoleOutliers(features: GolfFeature[]): GolfFeature[] {
+  const line = features.find(
+    (f) => f.properties.kind === "hole_line" && f.geometry.type === "LineString"
+  );
+  if (!line) return features;
+
+  const greenFeature = features.find((f) => f.properties.kind === "green");
+  const green = greenFeature ? featureCentroidLngLat(greenFeature) : null;
+
+  return features.filter((f) => {
+    if (f.properties.kind === "green" || f.properties.kind === "hole_line") {
+      return true;
+    }
+    const cap = CORRIDOR_OUTLIER_CAPS[f.properties.kind];
+    if (cap == null) return true;
+    return distanceFromHoleContext(f, line, green) <= cap;
+  });
+}
+
+function countsAsUnassignedWarning(f: GolfFeature): boolean {
+  if (!UNASSIGNED_WARNING_KINDS.has(f.properties.kind)) return false;
+  // Natural water around the course is context, not a failed golf hazard
+  // assignment. Keep tagged golf water hazards actionable.
+  if (f.properties.kind === "water" && f.properties.tags?.golf == null) {
+    return false;
+  }
+  // Untagged off-hole golf features are usually practice areas, neighbouring
+  // courses, or duplicate OSM geometry. Surface only explicit hole references.
+  return f.properties.tags ? holeRefFromFeatureTags(f.properties.tags) != null : false;
+}
+
+function countsAsUnrenderedSourceFeature(f: GolfFeature): boolean {
+  if (!UNASSIGNED_WARNING_KINDS.has(f.properties.kind)) return false;
+  return f.properties.kind !== "water" || f.properties.tags?.golf != null;
 }
 
 /**
@@ -425,12 +601,12 @@ function compileHole(
 
 export function compile(course: OpenCourse): RenderModel {
   const byHole = new Map<number, GolfFeature[]>();
-  let unassigned = 0;
+  const unassignedFeatures: GolfFeature[] = [];
 
   for (const f of course.features.features as GolfFeature[]) {
     const h = f.properties.hole;
     if (h == null) {
-      unassigned++;
+      unassignedFeatures.push(f);
       continue;
     }
     if (!byHole.has(h)) byHole.set(h, []);
@@ -441,8 +617,15 @@ export function compile(course: OpenCourse): RenderModel {
   const holes: RenderHole[] = [];
   for (const [number, features] of [...byHole.entries()].sort((a, b) => a[0] - b[0])) {
     const meta = holeMeta.get(number);
-    holes.push(compileHole(number, meta?.par, meta?.handicap, features));
+    const normalized = pruneHoleOutliers(normalizeHoleFeatures(number, features));
+    if (normalized.length === 0) continue;
+    holes.push(compileHole(number, meta?.par, meta?.handicap, normalized));
   }
+
+  const unassigned =
+    holes.length === 0
+      ? unassignedFeatures.filter(countsAsUnrenderedSourceFeature).length
+      : unassignedFeatures.filter(countsAsUnassignedWarning).length;
 
   return {
     course: { name: course.name, slug: course.slug },
