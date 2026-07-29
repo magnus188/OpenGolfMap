@@ -1,4 +1,4 @@
-import type { RenderHole } from "./RenderModel";
+import type { DistanceUnit, RenderHole } from "./RenderModel";
 import { buildSvgElements, type SvgElement } from "./svgParts";
 import type { Theme } from "./themes";
 
@@ -7,6 +7,8 @@ interface Props {
   theme: Theme;
   /** Label of the tee to highlight (see RenderHole.tees). */
   selectedTee?: string | null;
+  distanceUnit?: DistanceUnit;
+  includeLabels?: boolean;
   className?: string;
 }
 
@@ -21,6 +23,8 @@ const REACT_ATTR: Record<string, string> = {
   "paint-order": "paintOrder",
   "text-anchor": "textAnchor",
   "font-family": "fontFamily",
+  "letter-spacing": "letterSpacing",
+  class: "className",
 };
 
 function reactProps(el: SvgElement): Record<string, string | number> {
@@ -57,8 +61,21 @@ function renderEl(el: SvgElement, i: number) {
  * shared svgParts core (also used by the public API's string serializer), so
  * UI and API output stay identical.
  */
-export function SvgRenderer({ hole, theme, selectedTee, className }: Props) {
-  const doc = buildSvgElements(hole, theme, selectedTee);
+export function SvgRenderer({
+  hole,
+  theme,
+  selectedTee,
+  distanceUnit = "yards",
+  includeLabels = true,
+  className,
+}: Props) {
+  const doc = buildSvgElements(
+    hole,
+    theme,
+    selectedTee,
+    distanceUnit,
+    includeLabels
+  );
 
   return (
     <svg

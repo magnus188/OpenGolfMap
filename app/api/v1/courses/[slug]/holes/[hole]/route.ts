@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { CORS_HEADERS, corsJson, corsOptions } from "@/lib/api/cors";
 import { compile } from "@/lib/compiler";
 import { loadCourse } from "@/lib/opencourse/storage";
+import {
+  DISTANCE_UNITS,
+  type DistanceUnit,
+} from "@/lib/renderer/RenderModel";
 import { renderHoleSvg } from "@/lib/renderer/svgString";
 import { getTheme, themes } from "@/lib/renderer/themes";
 
@@ -11,7 +15,7 @@ export const OPTIONS = corsOptions;
 
 /**
  * Standalone themed graphic for one hole.
- * GET /api/v1/courses/:slug/holes/:n.svg?theme=garmin|minimal|dark&width=800
+ * GET /api/v1/courses/:slug/holes/:n.svg?theme=garmin|minimal|dark|livid&width=800
  * GET /api/v1/courses/:slug/holes/:n.png?width=480   (for RPi/embedded clients)
  * (suffix optional; ?format=png also works)
  */
@@ -61,9 +65,24 @@ export async function GET(
   }
 
   const theme = getTheme(themeId);
+  const selectedTee = url.searchParams.get("tee");
+  const distanceUnit =
+    url.searchParams.get("distanceUnit") ??
+    url.searchParams.get("unit") ??
+    "yards";
+  if (!(DISTANCE_UNITS as readonly string[]).includes(distanceUnit)) {
+    return corsJson(
+      { error: `distanceUnit must be one of: ${DISTANCE_UNITS.join(", ")}` },
+      { status: 400 }
+    );
+  }
+  const transparentBackground = url.searchParams.get("transparent") === "1";
   const svg = renderHoleSvg(renderHole, theme, {
     // PNG rasterization needs an explicit pixel size.
     width: width ?? (wantsPng ? 480 : undefined),
+    selectedTee,
+    distanceUnit: distanceUnit as DistanceUnit,
+    transparentBackground,
     attribution: `${course.name} hole ${holeNumber} — ${course.metadata.attribution}`,
   });
 
@@ -83,6 +102,7 @@ export async function GET(
     headers: {
       ...CORS_HEADERS,
       "Content-Type": "image/svg+xml; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${course.slug}-hole-${holeNumber}-${theme.id}.svg"`,
       "Cache-Control": "public, max-age=300",
     },
   });

@@ -139,6 +139,18 @@ export const garminTheme: Theme = {
   ],
   highlight: "#ffffff",
   arc: { stroke: "rgba(255,255,255,0.9)", strokeWidth: 1.1, dash: "5 4" },
+  distanceMarker: {
+    outline: "rgba(255,255,255,0.96)",
+    shadow: "rgba(32,50,21,0.32)",
+    arcHalo: "rgba(40,65,24,0.42)",
+    tones: {
+      "100": { fill: "#e4474f", text: "#ffffff", arc: "#f05a61" },
+      "150": { fill: "#fffdf4", text: "#315126", unitText: "#567249", arc: "#ffffff" },
+      "200": { fill: "#2878d1", text: "#ffffff", arc: "#4f9ae9" },
+      "250": { fill: "#f2bd3f", text: "#3b3214", unitText: "#67571f", arc: "#f5ca61" },
+    },
+    fallback: { fill: "#315f49", text: "#ffffff", arc: "#5c9878" },
+  },
   features: {
     rough: { fill: "#7ea84a", texture: "mottle" },
     wood: { fill: "#3c7830", texture: "canopy" },

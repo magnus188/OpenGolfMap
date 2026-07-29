@@ -14,7 +14,9 @@ function linksFor(origin: string, slug: string) {
   return {
     render: `${base}/render.json`,
     quality: `${base}/quality`,
-    holeSvg: `${base}/holes/{n}.svg?theme=garmin`,
+    holeSvg: `${base}/holes/{n}.svg?theme=garmin&distanceUnit=yards`,
+    courseSvg: `${base}/course.svg?theme=garmin&distanceUnit=yards`,
+    graphicsBuilder: `${origin}/api/v1/graphics`,
   };
 }
 

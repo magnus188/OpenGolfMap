@@ -14,9 +14,24 @@ export default async function Home() {
           OpenGolfMap
         </h1>
         <p className="mt-2 text-neutral-600">
-          Search a golf course, import its OpenStreetMap data, and render
-          Garmin-style hole maps.
+          API-first golf graphics for Raspberry Pi displays, embedded clients,
+          and apps. Search a course below to preview the same renderer exposed
+          by the public graphics builder.
         </p>
+        <div className="mt-4 flex flex-wrap gap-3 text-sm">
+          <Link
+            href="/docs"
+            className="rounded-md bg-green-700 px-3 py-2 font-medium text-white hover:bg-green-800"
+          >
+            Explore the API
+          </Link>
+          <a
+            href="/api/v1/graphics"
+            className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-medium text-neutral-700 hover:bg-neutral-50"
+          >
+            View capabilities
+          </a>
+        </div>
       </header>
 
       <SearchBox />

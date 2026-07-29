@@ -3,18 +3,20 @@ import type { Feature, Geometry, MultiPolygon, Polygon } from "geojson";
 import type { GolfKind, GolfProps } from "@/lib/opencourse/schema";
 
 /**
- * The corridor is the union of buffers around the hole's own playing features.
- * Rendering clips to it, so neighbouring holes' geometry never appears — the
- * approach every polished golf app takes.
+ * The corridor is the union of modest buffers around the hole's own playing
+ * features. The play line provides continuity, while the mapped playing
+ * surfaces and hazards shape the silhouette so it does not become a uniform
+ * capsule around every hole. Broad context polygons such as course woodland
+ * stay clipped inside the corridor instead of expanding the hole's frame.
  */
 
 /** Buffer radius (metres) contributed by each feature kind. */
 const BUFFER_M: Partial<Record<GolfKind, number>> = {
-  hole_line: 42,
-  fairway: 20,
-  green: 26,
-  tee: 16,
-  bunker: 12,
+  hole_line: 18,
+  fairway: 12,
+  green: 18,
+  tee: 12,
+  bunker: 8,
 };
 
 export function buildCorridor(
@@ -25,7 +27,7 @@ export function buildCorridor(
     const radius = BUFFER_M[f.properties.kind];
     if (radius == null) continue;
     try {
-      const buf = turf.buffer(f as Feature, radius, { units: "meters" });
+      const buf = turf.buffer(f as Feature, radius, { units: "meters", steps: 10 });
       if (buf) parts.push(buf as Feature<Polygon | MultiPolygon>);
     } catch {
       // Skip unbufferable geometry.

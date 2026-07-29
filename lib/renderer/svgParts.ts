@@ -1,4 +1,5 @@
-import type { RenderHole } from "./RenderModel";
+import { arcsForUnit, formatDistance } from "./distance";
+import type { DistanceUnit, RenderHole } from "./RenderModel";
 import type { Theme } from "./themes";
 
 /**
@@ -84,6 +85,7 @@ function buildPinIcon(x: number, y: number, k: number, theme: Theme): SvgElement
     {
       tag: "path",
       attrs: {
+        class: "ogm-pin-shadow",
         d: ellipsePath(x, y + 0.8 * k, 3.2 * k, 1.3 * k),
         fill: "rgba(0,0,0,0.2)",
       },
@@ -91,6 +93,7 @@ function buildPinIcon(x: number, y: number, k: number, theme: Theme): SvgElement
     {
       tag: "line",
       attrs: {
+        class: "ogm-pin-pole",
         x1: x,
         y1: y,
         x2: x,
@@ -103,6 +106,7 @@ function buildPinIcon(x: number, y: number, k: number, theme: Theme): SvgElement
     {
       tag: "path",
       attrs: {
+        class: "ogm-pin-flag",
         // A slight inward bow on the flying edge (tip -> bottom attach)
         // reads as cloth catching the wind without risking a Bezier
         // control point that overshoots the pole and looks clipped.
@@ -117,7 +121,15 @@ function buildPinIcon(x: number, y: number, k: number, theme: Theme): SvgElement
     },
     {
       tag: "circle",
-      attrs: { cx: x, cy: poleTopY, r: 1.4 * k, fill: poleColor, stroke: flagStroke, "stroke-width": 0.55 * k },
+      attrs: {
+        class: "ogm-pin-top",
+        cx: x,
+        cy: poleTopY,
+        r: 1.4 * k,
+        fill: poleColor,
+        stroke: flagStroke,
+        "stroke-width": 0.55 * k,
+      },
     },
   ];
 }
@@ -137,10 +149,106 @@ function offsetForRole(role: "hole" | "par" | "distance" | "arc"): number {
   }
 }
 
+/**
+ * Compact, colour-coded distance badge. Golf's familiar red / white / blue /
+ * gold sequence makes the distances scannable before the number is read,
+ * while the outline, shine, and shallow shadow keep it crisp on busy terrain.
+ */
+function buildDistanceMarker(
+  arc: RenderHole["arcs"][number],
+  k: number,
+  theme: Theme
+): SvgElement[] {
+  const marker = theme.distanceMarker;
+  const tone = marker.tones[arc.label] ?? marker.fallback;
+  const width = 34 * k;
+  const height = 16 * k;
+  const radius = height / 2;
+  const centerY = arc.y - 2.2 * k;
+  const left = arc.x - width / 2;
+  const top = centerY - height / 2;
+
+  return [
+    {
+      tag: "rect",
+      attrs: {
+        class: "ogm-distance-marker-shadow",
+        x: left + 1.4 * k,
+        y: top + 2 * k,
+        width,
+        height,
+        rx: radius,
+        ry: radius,
+        fill: marker.shadow,
+      },
+    },
+    {
+      tag: "rect",
+      attrs: {
+        class: "ogm-distance-marker",
+        x: left,
+        y: top,
+        width,
+        height,
+        rx: radius,
+        ry: radius,
+        fill: tone.fill,
+        stroke: marker.outline,
+        "stroke-width": 1.25 * k,
+      },
+    },
+    {
+      tag: "rect",
+      attrs: {
+        class: "ogm-distance-marker-shine",
+        x: left + 2 * k,
+        y: top + 1.6 * k,
+        width: width - 4 * k,
+        height: 4.6 * k,
+        rx: 2.3 * k,
+        ry: 2.3 * k,
+        fill: "rgba(255,255,255,0.18)",
+      },
+    },
+    {
+      tag: "text",
+      attrs: {
+        class: "ogm-distance-marker-value",
+        x: arc.x - 3.2 * k,
+        y: centerY + 3.45 * k,
+        "font-size": 9.4 * k,
+        "font-weight": 850,
+        fill: tone.text,
+        "text-anchor": "middle",
+        "font-family": 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif',
+      },
+      content: arc.label,
+    },
+    {
+      tag: "text",
+      attrs: {
+        class: "ogm-distance-marker-unit",
+        x: arc.x + 10.4 * k,
+        y: centerY + 2.55 * k,
+        "font-size": 4.2 * k,
+        "font-weight": 850,
+        "letter-spacing": 0.35 * k,
+        fill: tone.unitText ?? tone.text,
+        opacity: 0.82,
+        "text-anchor": "middle",
+        "font-family": "system-ui, sans-serif",
+      },
+      content: arc.unit === "meters" ? "M" : "YD",
+    },
+  ];
+}
+
 export function buildSvgElements(
   hole: RenderHole,
   theme: Theme,
-  selectedTee?: string | null
+  selectedTee?: string | null,
+  distanceUnit: DistanceUnit = "yards",
+  includeLabels = true
 ): SvgDoc {
   const [minX, minY, w, h] = hole.viewBox;
   const span = Math.max(w, h);
@@ -185,7 +293,14 @@ export function buildSvgElements(
   const base: SvgElement[] = [
     {
       tag: "rect",
-      attrs: { x: minX, y: minY, width: w, height: h, fill: theme.background },
+      attrs: {
+        class: "ogm-background",
+        x: minX,
+        y: minY,
+        width: w,
+        height: h,
+        fill: theme.background,
+      },
     },
   ];
 
@@ -198,16 +313,24 @@ export function buildSvgElements(
     base.push({
       tag: "path",
       attrs: {
+        class: "ogm-corridor ogm-rough",
+        "data-kind": "rough",
         d: clip.d,
         fill: theme.corridor,
-        stroke: theme.background,
-        "stroke-width": 1.2 * k,
         "stroke-linejoin": "round",
       },
     });
     const corridorTexture = patternUrl(theme.corridorTexture);
     if (corridorTexture) {
-      base.push({ tag: "path", attrs: { d: clip.d, fill: corridorTexture } });
+      base.push({
+        tag: "path",
+        attrs: {
+          class: "ogm-corridor-texture ogm-rough",
+          "data-kind": "rough",
+          d: clip.d,
+          fill: corridorTexture,
+        },
+      });
     }
   }
 
@@ -230,6 +353,9 @@ export function buildSvgElements(
     clipped.push({
       tag: "path",
       attrs: {
+        class: `ogm-feature ogm-${f.kind}`,
+        "data-kind": f.kind,
+        "data-selected": isSelectedTee ? "true" : undefined,
         d: f.d,
         fill: f.closed ? (gradientUrl(s.gradient) ?? s.fill ?? "none") : "none",
         stroke: isSelectedTee ? theme.highlight : (s.stroke ?? "none"),
@@ -256,20 +382,43 @@ export function buildSvgElements(
       if (url) {
         clipped.push({
           tag: "path",
-          attrs: { d: f.d, fill: url, opacity: s.opacity ?? 1 },
+          attrs: {
+            class: `ogm-feature-texture ogm-${f.kind}`,
+            "data-kind": f.kind,
+            d: f.d,
+            fill: url,
+            opacity: s.opacity ?? 1,
+          },
         });
       }
     }
   }
 
   // Distance arcs above features, below labels.
-  for (const arc of hole.arcs) {
+  const distanceArcs = arcsForUnit(hole, distanceUnit);
+  for (const arc of distanceArcs) {
+    const tone =
+      theme.distanceMarker.tones[arc.label] ??
+      theme.distanceMarker.fallback;
     clipped.push({
       tag: "path",
       attrs: {
+        class: "ogm-distance-arc-halo",
         d: arc.d,
         fill: "none",
-        stroke: theme.arc.stroke,
+        stroke: theme.distanceMarker.arcHalo,
+        "stroke-width": ((theme.arc.strokeWidth ?? 1) + 2.2) * k,
+        "stroke-linecap": "round",
+        opacity: 0.68,
+      },
+    });
+    clipped.push({
+      tag: "path",
+      attrs: {
+        class: "ogm-distance-arc",
+        d: arc.d,
+        fill: "none",
+        stroke: tone.arc,
         "stroke-width": (theme.arc.strokeWidth ?? 1) * k,
         "stroke-dasharray": theme.arc.dash
           ? theme.arc.dash
@@ -277,6 +426,7 @@ export function buildSvgElements(
               .map((n) => Number(n) * k)
               .join(" ")
           : undefined,
+        "stroke-linecap": "round",
         opacity: theme.arc.opacity ?? 1,
       },
     });
@@ -286,44 +436,34 @@ export function buildSvgElements(
   // over the flag where the two overlap.
   const overlay: SvgElement[] = [...pinIcon];
 
-  for (const arc of hole.arcs) {
-    const ls = theme.labels.arc;
-    overlay.push({
-      tag: "text",
-      attrs: {
-        x: arc.x,
-        y: arc.y - 3 * k,
-        "font-size": ls.fontSize * k,
-        "font-weight": ls.fontWeight,
-        fill: ls.fill,
-        stroke: ls.stroke,
-        "stroke-width": ls.strokeWidth ? ls.strokeWidth * k : undefined,
-        "paint-order": "stroke",
-        "text-anchor": "middle",
-        "font-family": "system-ui, sans-serif",
-      },
-      content: arc.label,
-    });
-  }
+  if (includeLabels) {
+    for (const arc of distanceArcs) {
+      overlay.push(...buildDistanceMarker(arc, k, theme));
+    }
 
-  for (const l of hole.labels) {
-    const ls = theme.labels[l.role];
-    overlay.push({
-      tag: "text",
-      attrs: {
-        x: l.x,
-        y: l.y + offsetForRole(l.role) * k,
-        "font-size": ls.fontSize * k,
-        "font-weight": ls.fontWeight,
-        fill: ls.fill,
-        stroke: ls.stroke,
-        "stroke-width": ls.strokeWidth ? ls.strokeWidth * k : undefined,
-        "paint-order": "stroke",
-        "text-anchor": "middle",
-        "font-family": "system-ui, sans-serif",
-      },
-      content: l.text,
-    });
+    for (const l of hole.labels) {
+      const ls = theme.labels[l.role];
+      overlay.push({
+        tag: "text",
+        attrs: {
+          class: `ogm-label ogm-label-${l.role}`,
+          x: l.x,
+          y: l.y + offsetForRole(l.role) * k,
+          "font-size": ls.fontSize * k,
+          "font-weight": ls.fontWeight,
+          fill: ls.fill,
+          stroke: ls.stroke,
+          "stroke-width": ls.strokeWidth ? ls.strokeWidth * k : undefined,
+          "paint-order": "stroke",
+          "text-anchor": "middle",
+          "font-family": "system-ui, sans-serif",
+        },
+        content:
+          l.role === "distance" && hole.lengthMeters
+            ? formatDistance(hole.lengthMeters, distanceUnit)
+            : l.text,
+      });
+    }
   }
 
   return {

@@ -8,6 +8,18 @@ export const darkTheme: Theme = {
   corridor: "#2b4527",
   highlight: "#8fd0ff",
   arc: { stroke: "rgba(255,255,255,0.75)", strokeWidth: 1.1, dash: "5 4" },
+  distanceMarker: {
+    outline: "rgba(255,255,255,0.9)",
+    shadow: "rgba(0,0,0,0.58)",
+    arcHalo: "rgba(0,0,0,0.72)",
+    tones: {
+      "100": { fill: "#f0525d", text: "#ffffff", arc: "#ff6b73" },
+      "150": { fill: "#f5f6ed", text: "#18301d", unitText: "#46604b", arc: "#ffffff" },
+      "200": { fill: "#3b8ee8", text: "#ffffff", arc: "#65adf5" },
+      "250": { fill: "#f4c04c", text: "#30270c", unitText: "#61501c", arc: "#ffd267" },
+    },
+    fallback: { fill: "#3e806d", text: "#ffffff", arc: "#6eb69f" },
+  },
   features: {
     rough: { fill: "#294323", opacity: 0.9 },
     wood: { fill: "#1e3319", opacity: 0.95 },

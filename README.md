@@ -1,13 +1,19 @@
-# OpenGolfMap (PoC)
+# OpenGolfMap
 
-Search a golf course, import its **OpenStreetMap** data, compile it into a
-render model, and draw **Garmin-style hole maps** — with switchable themes.
+An API-first golf graphics builder with a showcase website. Give the service a
+course name or stored slug, a style, and an output format; get standalone SVG,
+PNG, render-model JSON, or a ZIP library of course graphics back. It is designed
+to be self-hosted and consumed by Raspberry Pi displays, e-ink screens, cart
+interfaces, native apps, and the included web UI.
 
 ## Pipeline
 
 ```
-Search (Nominatim) → OSM import (Overpass) → OpenCourse JSON
-        → merge → compile → RenderModel → themed SVG
+RPi / app / website → Graphics Builder API
+                       ↓
+Course resolver → OSM import → OpenCourse JSON → compiler → RenderModel
+                                                    ↓
+                                      SVG / PNG / JSON / ZIP
 ```
 
 ## Stack
@@ -17,7 +23,7 @@ Next.js (App Router) · React · TypeScript · Tailwind · Turf.js ·
 
 ## Data model
 
-This PoC uses a **geometry-first** OpenCourse format. The published OpenCourse
+This project uses a **geometry-first** OpenCourse format. The published OpenCourse
 standard (opensourcegolf.com) is non-geometric — it stores par/distances/hazards
 but no polygon outlines — so we keep the useful metadata fields and make a
 GeoJSON `FeatureCollection` first-class (see [`lib/opencourse/schema.ts`](lib/opencourse/schema.ts)).
@@ -38,11 +44,16 @@ the app imports OSM data, saves an OpenCourse document under
 
 ## Public API (v1)
 
-The product is an API: course in → Garmin-style vector graphics out. All v1
-endpoints are CORS-open. Full docs with examples at [/docs](http://localhost:3000/docs).
+The website is a showcase for the same API intended for external clients. All
+v1 endpoints are CORS-open. Human-readable docs are at
+[/docs](http://localhost:3000/docs); the machine-readable contract is at
+[/api/v1/openapi.json](http://localhost:3000/api/v1/openapi.json).
 
 | Endpoint | Purpose |
 | --- | --- |
+| `POST /api/v1/graphics` | Main builder: course + style + file type → SVG, PNG, JSON, or ZIP |
+| `GET /api/v1/graphics` | Discover supported styles, formats, scopes, and defaults |
+| `GET /api/v1/health` | Readiness check for Docker and service monitors |
 | `POST /api/v1/courses` `{"query":"augusta national"}` | One-shot: search worldwide, import OSM, save OpenCourse doc |
 | `GET /api/v1/courses` | List imported courses with resource links |
 | `GET /api/v1/courses/:slug/holes/:n.svg?theme=garmin&width=800` | Garmin-style hole graphic: corridor-clipped, distance arcs, pin flag |
@@ -54,6 +65,114 @@ The SVG string serializer and the web UI's React renderer share one core
 ([lib/renderer/svgParts.ts](lib/renderer/svgParts.ts)), so API and UI output
 cannot drift apart.
 
+### Build a graphic in one request
+
+```bash
+curl -X POST http://localhost:3000/api/v1/graphics \
+  -H "Content-Type: application/json" \
+  -d '{
+    "course": "Augusta National Golf Club",
+    "style": "garmin",
+    "fileType": "png",
+    "scope": "hole",
+    "hole": 1,
+    "distanceUnit": "meters",
+    "includeLabels": false,
+    "colors": {
+      "fairway": "#54a84f",
+      "green": "#91d66f",
+      "water": "#3b9ed8"
+    },
+    "width": 480
+  }' \
+  -o hole-1.png
+```
+
+Set `"includeLabels": false` to download clean map artwork without hole, par,
+yardage, or distance-marker text. It defaults to `true`.
+
+`course` can be an imported slug or a human-readable name. If it is not stored,
+the builder searches and imports it from OpenStreetMap on the first request.
+For a display loop, import once and send `"autoImport": false` so a typo never
+triggers network work.
+
+Use `"fileType": "zip"` and `"assetFormat": "svg"` (or `"png"`) to get a
+reusable library containing `course.svg`, `holes/1.svg`, … and
+`manifest.json`. Use `"fileType": "json"` for the styling-independent render
+model if the client draws with its own graphics library.
+
+### Units and custom themes
+
+Set `"distanceUnit": "yards"` or `"meters"`. Rendered SVG/PNG labels and
+distance arcs use that system. The JSON model remains portable: it includes
+canonical `lengthMeters`, tee distances in both `yards` and `meters`, and
+`arcsByUnit` for accurate local switching without another API request.
+
+Use the optional flat `colors` object to override semantic parts of any preset:
+
+```json
+{
+  "style": "garmin",
+  "distanceUnit": "meters",
+  "colors": {
+    "background": "#101820",
+    "rough": "#315c35",
+    "fairway": "#4f9d55",
+    "green": "#84d26a",
+    "bunker": "#dfc98e",
+    "water": "#358fc4",
+    "text": "#ffffff"
+  }
+}
+```
+
+`GET /api/v1/graphics` returns every supported color key and each preset's
+semantic palette. Standalone SVGs also include stable classes such as
+`.ogm-fairway`, `.ogm-green`, `.ogm-water`, `.ogm-label`, and
+`.ogm-distance-arc`, so an inline SVG can be recolored locally with CSS. For
+complete renderer control on a Pi, fetch `fileType: "json"` and style the
+geometry locally; colors are intentionally not baked into that data response.
+
+### Raspberry Pi client
+
+The example has no third-party Python dependencies:
+
+```bash
+python3 examples/rpi/fetch_graphic.py \
+  --api http://your-opengolfmap-host:3000 \
+  --course "Augusta National Golf Club" \
+  --scope hole --hole 1 --file-type png --width 480 \
+  --distance-unit meters \
+  --color fairway=#54a84f --color water=#3b9ed8 \
+  --output /tmp/hole-1.png
+```
+
+For an offline asset directory, request the full bundle:
+
+```bash
+python3 examples/rpi/fetch_graphic.py \
+  --api http://your-opengolfmap-host:3000 \
+  --course "Augusta National Golf Club" \
+  --file-type zip --asset-format svg --scope bundle \
+  --output course-assets.zip
+```
+
+## Self-hosting
+
+The production image uses Next.js standalone output and persists imported course
+documents in a named Docker volume:
+
+```bash
+docker compose up --build -d
+curl http://localhost:3000/api/v1/health
+```
+
+To use hosted storage instead of the volume, set `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` in the container (see `.env.example`). Put a reverse
+proxy with TLS, authentication, and rate limiting in front before exposing the
+service publicly; first-time course imports call external geocoding and
+OpenStreetMap services and should not be left unbounded.
+
 ## Project layout
 
 | Path | Responsibility |
@@ -63,8 +182,10 @@ cannot drift apart.
 | [`lib/osm/toGeoJSON.ts`](lib/osm/toGeoJSON.ts) | Overpass JSON → GeoJSON |
 | [`lib/opencourse/`](lib/opencourse/) | Schema, create, merge, file storage |
 | [`lib/compiler/`](lib/compiler/) | OpenCourse → `RenderModel` (project, draw order, labels) |
-| [`lib/renderer/`](lib/renderer/) | `SvgRenderer` + themes (Garmin / Minimal / Dark) |
+| [`lib/renderer/`](lib/renderer/) | `SvgRenderer` + themes (Garmin / Minimal / Dark / Livid) |
+| [`lib/graphics/builder.ts`](lib/graphics/builder.ts) | Framework-independent request validation, course resolution, rendering, rasterization, and bundles |
 | [`app/api/`](app/api/) | `search`, `import`, `courses` route handlers |
+| [`examples/rpi/`](examples/rpi/) | Dependency-free Raspberry Pi API client |
 
 ## Editing courses
 
@@ -105,10 +226,10 @@ free [Supabase](https://supabase.com) project, run the SQL from
 - Holes render **green-up / tee-down** (Garmin convention) via a per-hole
   rotation of the tee→green axis. Tees are selectable — named from OSM
   (`tee=championship`, colours) when tagged, else "Tee 1..n" by length — with
-  per-tee yardage to the green.
+  per-tee distances in both yards and metres.
 - Course data © OpenStreetMap contributors (ODbL).
 
-## Out of scope (PoC)
+## Out of scope
 
 Auth, a database, an official-OpenCourse exporter, and all AI features
 (polygon improvement, bunker/green detection, corrections).

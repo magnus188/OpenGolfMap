@@ -74,6 +74,29 @@ export interface LabelStyle {
   strokeWidth?: number;
 }
 
+export interface DistanceMarkerTone {
+  /** Solid badge colour for this yardage. */
+  fill: string;
+  /** Main yardage number colour. */
+  text: string;
+  /** Smaller unit label colour; defaults to `text`. */
+  unitText?: string;
+  /** Matching colour used for the distance arc. */
+  arc: string;
+}
+
+export interface DistanceMarkerStyle {
+  /** Thin ring around each badge. */
+  outline: string;
+  /** Soft offset shadow behind each badge. */
+  shadow: string;
+  /** Contrast line beneath the coloured distance arc. */
+  arcHalo: string;
+  /** Semantic colours keyed by the rendered yardage label. */
+  tones: Record<string, DistanceMarkerTone>;
+  fallback: DistanceMarkerTone;
+}
+
 export interface Theme {
   id: string;
   name: string;
@@ -91,6 +114,8 @@ export interface Theme {
   highlight: string;
   /** Distance arcs (100/150/200 yds). */
   arc: FeatureStyle;
+  /** Coloured yardage badges and their matching arc accents. */
+  distanceMarker: DistanceMarkerStyle;
   features: Record<GolfKind, FeatureStyle>;
   labels: Record<RenderLabel["role"], LabelStyle>;
 }

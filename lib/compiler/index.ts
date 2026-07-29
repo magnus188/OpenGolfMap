@@ -11,6 +11,7 @@ import {
 } from "@/lib/opencourse/holeTags";
 import type { GolfKind, GolfProps, OpenCourse } from "@/lib/opencourse/schema";
 import type {
+  DistanceUnit,
   RenderArc,
   RenderFeature,
   RenderHole,
@@ -29,6 +30,7 @@ type LngLat = [number, number];
 /** Feature kinds used to frame the hole; surrounding sprawl (wood/water/rough
  *  far from the corridor) is clipped by the SVG viewport. */
 const CORE_KINDS = new Set<GolfKind>(["hole_line", "green", "tee", "fairway"]);
+const BROAD_CONTEXT_AREA_M2 = 20_000;
 
 interface Bounds {
   minX: number;
@@ -98,6 +100,19 @@ function centroidOfRings(f: ProjFeature): Pt | null {
   return n ? [sx / n, sy / n] : null;
 }
 
+/** Area-weighted centre for a source feature, projected into the local grid. */
+function featureCenter(f: GolfFeature, proj: Projector): Pt | null {
+  try {
+    const center = turf.centerOfMass(f as Feature);
+    const [lng, lat] = center.geometry.coordinates;
+    return Number.isFinite(lng) && Number.isFinite(lat)
+      ? proj.project(lng, lat)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function rotate([x, y]: Pt, cos: number, sin: number): Pt {
   return [x * cos - y * sin, x * sin + y * cos];
 }
@@ -115,6 +130,38 @@ function circlePath(cx: number, cy: number, r: number): string {
     `M ${fmt(cx - r)} ${fmt(cy)} a ${r} ${r} 0 1 0 ${r * 2} 0 ` +
     `a ${r} ${r} 0 1 0 ${-r * 2} 0 Z`
   );
+}
+
+/**
+ * Move the nearest endpoint of an open line onto a shared anchor. OSM hole
+ * lines commonly finish near the cup rather than at the green's true centre;
+ * snapping only the terminal endpoint preserves the mapped dogleg while making
+ * the centreline, flag, and green use exactly the same final coordinate.
+ */
+function anchorNearestLineEndpoint(rings: Pt[][], anchor: Pt): Pt[][] {
+  const aligned = rings.map((ring) => ring.map(([x, y]) => [x, y] as Pt));
+  let bestRing = -1;
+  let bestPoint = -1;
+  let bestDistance = Infinity;
+
+  aligned.forEach((ring, ringIndex) => {
+    if (ring.length === 0) return;
+    const endpoints = ring.length === 1 ? [0] : [0, ring.length - 1];
+    for (const pointIndex of endpoints) {
+      const point = ring[pointIndex];
+      const distance = Math.hypot(point[0] - anchor[0], point[1] - anchor[1]);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestRing = ringIndex;
+        bestPoint = pointIndex;
+      }
+    }
+  });
+
+  if (bestRing >= 0 && bestPoint >= 0) {
+    aligned[bestRing][bestPoint] = [anchor[0], anchor[1]];
+  }
+  return aligned;
 }
 
 /** Point at `dist` metres from the END of a polyline (walking backwards). */
@@ -299,6 +346,19 @@ function pruneHoleOutliers(features: GolfFeature[]): GolfFeature[] {
     if (f.properties.kind === "green" || f.properties.kind === "hole_line") {
       return true;
     }
+    // Natural woodland/water polygons can cover several holes. If they have no
+    // explicit golf tag, keep them as course context instead of letting a
+    // centroid-based assignment paint a whole forest onto one hole.
+    if (
+      (f.properties.kind === "wood" || f.properties.kind === "water") &&
+      f.properties.tags?.golf == null
+    ) {
+      try {
+        if (turf.area(f as Feature) > BROAD_CONTEXT_AREA_M2) return false;
+      } catch {
+        // Keep malformed geometry subject to the normal distance filter.
+      }
+    }
     const cap = CORRIDOR_OUTLIER_CAPS[f.properties.kind];
     if (cap == null) return true;
     return distanceFromHoleContext(f, line, green) <= cap;
@@ -328,13 +388,16 @@ function countsAsUnrenderedSourceFeature(f: GolfFeature): boolean {
  * (drawn tee -> green in OSM), which gives start = tee, end = green.
  */
 function orientationPoints(
-  projected: ProjFeature[]
+  projected: ProjFeature[],
+  greenCenter?: Pt | null
 ): { tee: Pt; green: Pt; teeIsReal: boolean } | null {
   const greenF = projected.find((f) => f.kind === "green");
   const teeFs = projected.filter((f) => f.kind === "tee");
   const line = projected.find((f) => f.kind === "hole_line" && f.rings[0]?.length >= 2);
 
-  const green = greenF ? centroidOfRings(greenF) : line ? line.rings[0].at(-1)! : null;
+  const green =
+    greenCenter ??
+    (greenF ? centroidOfRings(greenF) : line ? line.rings[0].at(-1)! : null);
   if (!green) return null;
 
   // Pick the point farthest from the green among a set of features — that marks
@@ -387,10 +450,14 @@ function compileHole(
     .map((f) => ({ f, pf: projectFeature(f.geometry, proj, f.properties.kind) }))
     .filter((x) => x.pf.rings.length > 0);
   const projected = pairs.map((x) => x.pf);
+  const greenFeature = pairs.find((x) => x.pf.kind === "green");
+  const greenCenter = greenFeature
+    ? featureCenter(greenFeature.f, proj) ?? centroidOfRings(greenFeature.pf)
+    : null;
 
   // Rotate every point so the tee -> green axis points straight up (green at the
   // top, tee at the bottom) — the Garmin Golf convention.
-  const orient = orientationPoints(projected);
+  const orient = orientationPoints(projected, greenCenter);
   let cos = 1;
   let sin = 0;
   if (orient) {
@@ -402,6 +469,9 @@ function compileHole(
     sin = Math.sin(rot);
   }
   const applyRot = (p: Pt): Pt => (orient ? rotate(p, cos, sin) : p);
+  const teeR = orient ? applyRot(orient.tee) : null;
+  const greenAnchor = greenCenter ?? orient?.green ?? null;
+  const greenR = greenAnchor ? applyRot(greenAnchor) : null;
 
   // Corridor: buffered union of the hole's own playing features. Everything
   // renders clipped to it, and it frames the viewBox.
@@ -425,7 +495,16 @@ function compileHole(
   const teeEntries: { rf: RenderFeature; pos: Pt; rawLabel?: string }[] = [];
 
   for (const { f, pf } of pairs) {
-    const rings = pf.rings.map((ring) => ring.map(applyRot));
+    if (pf.kind === "pin" && greenR) {
+      // The real cup moves daily. Use one stable flag at the green centre
+      // instead of rendering a potentially stale or off-centre mapped pin.
+      continue;
+    }
+
+    let rings = pf.rings.map((ring) => ring.map(applyRot));
+    if (pf.kind === "hole_line" && greenR) {
+      rings = anchorNearestLineEndpoint(rings, greenR);
+    }
     for (const ring of rings)
       for (const [x, y] of ring) {
         extend(allBounds, x, y);
@@ -491,14 +570,10 @@ function compileHole(
       ]
     : [-50, -50, 100, 100];
 
-  // Labels in rotated space.
-  const teeR = orient ? applyRot(orient.tee) : null;
-  const greenR = orient ? applyRot(orient.green) : null;
-
-  // Garmin-style course maps always show a flag on the green; OSM rarely
-  // tags an explicit golf=pin point (the real cup moves daily), so fall
-  // back to the green's own centre when the source data has none.
-  if (greenR && !rendered.some((r) => r.kind === "pin")) {
+  // The flag, line endpoint, labels, and distance arcs all share `greenR`.
+  // This guarantees the visual centreline runs through a single flag centered
+  // on the actual green rather than through independent OSM coordinates.
+  if (greenR) {
     rendered.push({
       kind: "pin",
       d: circlePath(greenR[0], greenR[1], 1),
@@ -525,20 +600,23 @@ function compileHole(
     fallback: [bounds.minX + w / 2, bounds.minY + h / 2],
   });
 
-  // Distance arcs from the green (100/150/200/250 yds), the way rangefinder
-  // apps draw them: short arc segments crossing the play path, not full
-  // circles (which criss-cross badly on doglegs).
-  const YD = 0.9144;
-  const arcs: RenderArc[] = [];
-  if (greenR && teeR) {
-    const lineR = pairs
+  // Distance arcs from the green. Both metric and imperial sets are retained
+  // so clients can switch display units locally without recompiling geometry.
+  const buildArcs = (unit: DistanceUnit): RenderArc[] => {
+    const arcs: RenderArc[] = [];
+    if (!greenR || !teeR) return arcs;
+    const sourceLineR = pairs
       .find((x) => x.pf.kind === "hole_line" && x.pf.rings[0]?.length >= 2)
       ?.pf.rings[0].map(applyRot);
+    const lineR = sourceLineR
+      ? anchorNearestLineEndpoint([sourceLineR], greenR)[0]
+      : undefined;
     const axisLen =
       lengthMeters ?? Math.hypot(greenR[0] - teeR[0], greenR[1] - teeR[1]);
+    const metersPerUnit = unit === "yards" ? 0.9144 : 1;
 
-    for (const yds of [100, 150, 200, 250]) {
-      const r = yds * YD;
+    for (const value of [100, 150, 200, 250]) {
+      const r = value * metersPerUnit;
       if (r > axisLen - 30) break;
       // Where does this distance sit on the play path? Walk the hole line
       // backwards from the green; fall back to the straight axis.
@@ -551,20 +629,31 @@ function compileHole(
       const halfAngle = Math.asin(Math.min(1, 30 / r));
       arcs.push({
         d: arcSegment(greenR[0], greenR[1], r, theta, halfAngle),
-        label: String(yds),
+        label: String(value),
+        value,
+        unit,
+        distanceMeters: r,
         x: anchor[0],
         y: anchor[1],
       });
     }
-  }
+    return arcs;
+  };
+  const arcsByUnit: Record<DistanceUnit, RenderArc[]> = {
+    yards: buildArcs("yards"),
+    meters: buildArcs("meters"),
+  };
+  const arcs = arcsByUnit.yards;
 
-  // Resolve tee options: yards to the green (straight line), longest first.
+  // Resolve tee options with both units for local display switching.
   // Named tees keep their OSM label ("championship", "yellow", …); unnamed ones
-  // get positional labels. Duplicate labels (multiple boxes of one colour)
-  // collapse into a single option carrying the longest yardage.
+  // get positional labels. Duplicate labels collapse into one longest option.
   const M_TO_YD = 1.09361;
   const withYards = teeEntries.map((t) => ({
     ...t,
+    meters: greenR
+      ? Math.round(Math.hypot(t.pos[0] - greenR[0], t.pos[1] - greenR[1]))
+      : undefined,
     yards: greenR
       ? Math.round(Math.hypot(t.pos[0] - greenR[0], t.pos[1] - greenR[1]) * M_TO_YD)
       : undefined,
@@ -578,11 +667,19 @@ function compileHole(
     t.rf.label = label;
     const existing = seen.get(label);
     if (!existing) {
-      const opt: TeeOption = { label, yards: t.yards };
+      const opt: TeeOption = {
+        label,
+        yards: t.yards,
+        meters: t.meters,
+        distance: t.yards,
+        unit: "yards",
+      };
       seen.set(label, opt);
       tees.push(opt);
     } else if (t.yards != null && (existing.yards ?? 0) < t.yards) {
       existing.yards = t.yards;
+      existing.meters = t.meters;
+      existing.distance = t.yards;
     }
   });
 
@@ -593,9 +690,11 @@ function compileHole(
     viewBox,
     features: rendered,
     labels,
+    lengthMeters,
     tees,
     clip,
     arcs,
+    arcsByUnit,
   };
 }
 
@@ -629,6 +728,7 @@ export function compile(course: OpenCourse): RenderModel {
 
   return {
     course: { name: course.name, slug: course.slug },
+    distanceUnit: "yards",
     holes,
     unassignedCount: unassigned,
   };

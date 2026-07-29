@@ -8,6 +8,18 @@ export const minimalTheme: Theme = {
   corridor: "#efefeb",
   highlight: "#111111",
   arc: { stroke: "rgba(60,60,60,0.6)", strokeWidth: 1, dash: "4 4" },
+  distanceMarker: {
+    outline: "#ffffff",
+    shadow: "rgba(0,0,0,0.18)",
+    arcHalo: "rgba(255,255,255,0.88)",
+    tones: {
+      "100": { fill: "#373737", text: "#ffffff", arc: "#4a4a4a" },
+      "150": { fill: "#ffffff", text: "#252525", unitText: "#666666", arc: "#777777" },
+      "200": { fill: "#6b6b67", text: "#ffffff", arc: "#747470" },
+      "250": { fill: "#b9b9b1", text: "#222222", unitText: "#555550", arc: "#8c8c86" },
+    },
+    fallback: { fill: "#555552", text: "#ffffff", arc: "#666662" },
+  },
   features: {
     rough: { fill: "#e9e9e4" },
     wood: { fill: "#dcdcd4" },

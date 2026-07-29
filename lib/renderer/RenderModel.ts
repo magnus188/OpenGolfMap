@@ -1,5 +1,8 @@
 import type { GolfKind } from "@/lib/opencourse/schema";
 
+export const DISTANCE_UNITS = ["yards", "meters"] as const;
+export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
+
 /**
  * The render model is pure geometry + text — no colours or styling. Themes are
  * applied later by the renderer, keeping the compiler render-independent.
@@ -25,6 +28,11 @@ export interface TeeOption {
   label: string;
   /** Straight-line distance to the green, in yards (absent if no green). */
   yards?: number;
+  /** Straight-line distance to the green, in metres (absent if no green). */
+  meters?: number;
+  /** Distance formatted for the model's selected display unit. */
+  distance?: number;
+  unit?: DistanceUnit;
 }
 
 export interface RenderLabel {
@@ -34,11 +42,16 @@ export interface RenderLabel {
   role: "hole" | "par" | "distance" | "arc";
 }
 
-/** A distance arc (e.g. 150 yds to the green), drawn across the corridor. */
+/** A distance arc (e.g. 150 yds or 150 m), drawn across the corridor. */
 export interface RenderArc {
   /** Full-circle path centred on the green; the corridor clip trims it. */
   d: string;
   label: string;
+  /** Numeric label and unit, retained separately for custom renderers. */
+  value?: number;
+  unit?: DistanceUnit;
+  /** Canonical physical distance represented by the arc. */
+  distanceMeters?: number;
   /** Label anchor (on the play axis, tee side of the arc). */
   x: number;
   y: number;
@@ -53,6 +66,8 @@ export interface RenderHole {
   /** Pre-sorted back-to-front by draw order. */
   features: RenderFeature[];
   labels: RenderLabel[];
+  /** Canonical play-line length, independent of display units. */
+  lengthMeters?: number;
   /** Selectable tees, sorted longest first (back tee = index 0). */
   tees: TeeOption[];
   /**
@@ -60,12 +75,16 @@ export interface RenderHole {
    * holes' geometry never shows; it is also painted as the rough base layer.
    */
   clip?: string;
-  /** Distance arcs (100/150/200 yds to the green). */
+  /** Arcs for the model's selected display unit; yards for legacy models. */
   arcs: RenderArc[];
+  /** Both arc sets let a client switch units locally without recompiling. */
+  arcsByUnit?: Record<DistanceUnit, RenderArc[]>;
 }
 
 export interface RenderModel {
   course: { name: string; slug: string };
+  /** Unit selected for `arcs`, labels, and TeeOption.distance. */
+  distanceUnit?: DistanceUnit;
   holes: RenderHole[];
   /** Golf-map source features intentionally left off every rendered hole. */
   unassignedCount: number;

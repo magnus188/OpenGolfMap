@@ -161,6 +161,18 @@ const GREEN_MATCH_CAP_METERS = 220;
 /** Radius for attaching features to a green when clustering without lines.
  *  Measured from the green centroid to the feature's nearest vertex. */
 const CLUSTER_RADIUS_METERS = 120;
+/** Large untagged natural areas are course context, not one-hole features. */
+const BROAD_CONTEXT_AREA_M2 = 20_000;
+
+function isBroadContextFeature(f: Feature<Geometry, GolfProps>): boolean {
+  if (f.properties.kind !== "wood" && f.properties.kind !== "water") return false;
+  if (f.properties.tags?.golf != null) return false;
+  try {
+    return turf.area(f as Feature) > BROAD_CONTEXT_AREA_M2;
+  } catch {
+    return false;
+  }
+}
 
 /** Min distance (m) from any vertex of a feature to a point. Long polygons
  *  (fairways) have misleading centroids; the nearest edge is what matters. */
@@ -281,6 +293,7 @@ function assignWithHoleLines(
     if (f.properties.hole != null) continue;
     if (f.properties.kind === "green") continue; // unmatched greens stay off-map
     if (f.properties.kind === "hole_line") continue; // unnumbered play-lines are not neighbouring-hole features
+    if (isBroadContextFeature(f)) continue;
     let best: { hole: number; dist: number } | null = null;
     for (const a of anchors) {
       const d = distanceToLine(f, a.line);

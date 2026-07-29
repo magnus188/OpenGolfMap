@@ -5,6 +5,8 @@ export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Expose-Headers":
+    "Content-Disposition, X-OpenGolfMap-Course, X-OpenGolfMap-Course-Slug, X-OpenGolfMap-Style, X-OpenGolfMap-Format, X-OpenGolfMap-Scope, X-OpenGolfMap-Distance-Unit",
 };
 
 export function corsJson(data: unknown, init?: ResponseInit): NextResponse {
