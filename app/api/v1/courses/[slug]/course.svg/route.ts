@@ -15,7 +15,7 @@ export const OPTIONS = corsOptions;
 
 /**
  * Standalone themed graphic for a full course overview.
- * GET /api/v1/courses/:slug/course.svg?theme=garmin|minimal|dark&width=1600&tee=yellow
+ * GET /api/v1/courses/:slug/course.svg?theme=normal|minimal|dark&width=1600&tee=yellow
  */
 export async function GET(
   request: Request,

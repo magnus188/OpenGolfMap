@@ -15,7 +15,7 @@ export const OPTIONS = corsOptions;
 
 /**
  * Standalone themed graphic for one hole.
- * GET /api/v1/courses/:slug/holes/:n.svg?theme=garmin|minimal|dark|livid&width=800
+ * GET /api/v1/courses/:slug/holes/:n.svg?theme=normal|minimal|dark|livid&width=800
  * GET /api/v1/courses/:slug/holes/:n.png?width=480   (for RPi/embedded clients)
  * (suffix optional; ?format=png also works)
  */

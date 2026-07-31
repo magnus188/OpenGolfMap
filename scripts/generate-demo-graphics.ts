@@ -10,7 +10,7 @@ async function main() {
   if (model.holes.length === 0) throw new Error("Fixture course did not compile a hole");
 
   const outputDir = path.join(process.cwd(), "website", "assets");
-  const theme = getTheme("garmin");
+  const theme = getTheme("normal");
   await mkdir(outputDir, { recursive: true });
 
   await writeFile(

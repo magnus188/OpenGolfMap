@@ -55,7 +55,7 @@ export function CourseEditor({
   overrides,
 }: Props) {
   const router = useRouter();
-  const theme = getTheme("garmin");
+  const theme = getTheme("normal");
   const holeNumbers = model.holes.map((h) => h.number);
   const [holeSel, setHoleSel] = useState<number | "unassigned">(
     holeNumbers[0] ?? "unassigned"

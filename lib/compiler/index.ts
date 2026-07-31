@@ -461,7 +461,7 @@ function compileHole(
     : null;
 
   // Rotate every point so the tee -> green axis points straight up (green at the
-  // top, tee at the bottom) — the Garmin Golf convention.
+  // top, tee at the bottom) — the standard golf-view convention.
   const orient = orientationPoints(projected, greenCenter);
   let cos = 1;
   let sin = 0;

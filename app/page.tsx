@@ -1,20 +1,62 @@
 import Link from "next/link";
 import { HomePreview } from "@/components/HomePreview";
 import { SearchBox } from "@/components/SearchBox";
+import { compile } from "@/lib/compiler";
+import { loadCourse } from "@/lib/opencourse/storage";
 
 const demoHref = "/demo";
 
-export default function Home() {
+const mobileNavigationStyles = `
+  .landing-docs-short { display: none; }
+
+  @media (max-width: 600px) {
+    .landing-nav-inner {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .landing-links {
+      display: flex;
+      justify-self: end;
+      gap: 0;
+    }
+
+    .landing-links a {
+      white-space: nowrap;
+      font-size: 0.75rem;
+    }
+
+    .landing-links a + a,
+    .landing-docs-long {
+      display: none;
+    }
+
+    .landing-docs-short {
+      display: inline;
+    }
+
+    .landing-demo-link {
+      margin-left: 0.65rem;
+    }
+  }
+`;
+
+export default async function Home() {
+  const osloCourse = await loadCourse("oslo-golfklubb-bogstad");
+  const osloModel = osloCourse ? compile(osloCourse) : null;
 
   return (
     <main className="landing-page">
+      <style>{mobileNavigationStyles}</style>
       <header className="landing-nav">
         <div className="landing-shell landing-nav-inner">
           <Link href="/" className="landing-logo">
             OpenGolfMap
           </Link>
           <nav className="landing-links" aria-label="Primary navigation">
-            <Link href="/docs">Documentation</Link>
+            <Link href="/docs" aria-label="API documentation">
+              <span className="landing-docs-long">API documentation</span>
+              <span className="landing-docs-short">API docs</span>
+            </Link>
             <a
               href="https://github.com/magnus188/Opengolf"
               target="_blank"
@@ -53,7 +95,7 @@ export default function Home() {
             </div>
           </div>
 
-          <HomePreview />
+          {osloModel && <HomePreview model={osloModel} />}
         </section>
 
         <section id="course-search" className="landing-search" aria-labelledby="course-search-title">

@@ -2,7 +2,7 @@ import type { Theme } from "./types";
 
 /**
  * Livid: saturated golf cartography with vivid turf, clear blue water, and
- * high-contrast labels. Keeps the existing Garmin-like texture vocabulary but
+ * high-contrast labels. Keeps the existing textured-default vocabulary but
  * pushes the course features harder without introducing novelty colors.
  */
 export const lividTheme: Theme = {

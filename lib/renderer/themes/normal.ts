@@ -1,7 +1,7 @@
 import type { Theme } from "./types";
 
 /**
- * Garmin Golf-style: everything inside the corridor sits on a rough-green
+ * Normal: everything inside the corridor sits on a rough-green
  * base; fairway brighter, putting green brighter still, pale sand, blue water.
  * Outside the corridor is a quiet neutral. Every zone carries a bold 2D
  * texture — alternating mowing bands on green and fairway, canopy blobs in
@@ -11,15 +11,13 @@ import type { Theme } from "./types";
  * dot; see svgParts.buildPinIcon.
  *
  * Cartoonish styling: saturated, punchy flat fills with no outline between
- * zones — fairway/green/bunker/water butt straight up against the rough,
- * exactly like Garmin Golf's own course view (a white die-cut border was
- * tried and looked wrong; real Garmin has none). The one exception is
- * woodland, which is drawn almost entirely out of big overlapping "canopy"
- * circles rather than a bordered fill, the way Garmin renders tree cover.
+ * zones — fairway/green/bunker/water butt straight up against the rough. The
+ * one exception is woodland, which is drawn almost entirely out of big
+ * overlapping "canopy" circles rather than a bordered fill.
  */
-export const garminTheme: Theme = {
-  id: "garmin",
-  name: "Garmin",
+export const normalTheme: Theme = {
+  id: "normal",
+  name: "Normal",
   background: "#e9e5d8",
   corridor: "#87a557",
   corridorTexture: "mottle",
@@ -69,8 +67,8 @@ export const garminTheme: Theme = {
     },
     {
       // Tree canopies: dense, overlapping "pom-pom" crowns that cover almost
-      // the whole tile, the way Garmin renders woodland as a mass of round
-      // treetops rather than a flat fill with a border.
+      // the whole tile as a mass of round treetops rather than a flat fill
+      // with a border.
       id: "canopy",
       width: 26,
       height: 26,

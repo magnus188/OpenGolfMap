@@ -31,16 +31,16 @@ function jsonFile(files: Map<string, Uint8Array>, name: string) {
 describe("OpenGolfMap bundle schema v2", () => {
   beforeEach(() => mockedLoad.mockResolvedValue(completeCourse));
 
-  it("keeps legacy requests compatible", () => {
+  it("uses the normal style by name", () => {
     const request = parseGraphicBuildRequest({
       course: "Fixture Golf Club",
-      theme: "garmin",
+      theme: "normal",
       format: "svg",
       hole: 1,
       unit: "meters",
     });
     expect(request.scope).toBe("hole");
-    expect(request.style).toBe("garmin");
+    expect(request.style).toBe("normal");
     expect(request.distanceUnit).toBe("meters");
     expect(request.includeNavigation).toBe(true);
     expect(request.includeRenderModel).toBe(true);

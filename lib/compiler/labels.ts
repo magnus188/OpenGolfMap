@@ -17,7 +17,7 @@ export interface HoleLabelInput {
 const M_TO_YD = 1.09361;
 
 /**
- * Garmin-style labels: hole number, par, and total yardage stacked at the top
+ * Stacked golf-map labels: hole number, par, and total yardage at the top
  * by the green (the renderer offsets par/distance below the number). Keeping
  * the mid-fairway clear leaves room for the distance arcs.
  */

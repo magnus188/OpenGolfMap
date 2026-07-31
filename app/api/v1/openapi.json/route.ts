@@ -223,7 +223,7 @@ export async function GET(request: Request) {
                 maxLength: 160,
                 description: "Imported slug or human-readable course name",
               },
-              style: { type: "string", enum: styleIds, default: "garmin" },
+              style: { type: "string", enum: styleIds, default: "normal" },
               fileType: {
                 type: "string",
                 enum: [...GRAPHIC_FORMATS, "zip"],

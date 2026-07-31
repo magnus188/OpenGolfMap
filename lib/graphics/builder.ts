@@ -212,7 +212,7 @@ export function parseGraphicBuildRequest(
   }
 
   const style =
-    (optionalString(body, "style") ?? optionalString(body, "theme") ?? "garmin")
+    (optionalString(body, "style") ?? optionalString(body, "theme") ?? "normal")
       .trim()
       .toLowerCase();
   if (!themes[style]) {
@@ -740,7 +740,7 @@ export function graphicsCapabilities() {
     assetFormatsForZip: ["svg", "png"],
     scopes: GRAPHIC_SCOPES,
     defaults: {
-      style: "garmin",
+      style: "normal",
       fileType: "svg",
       scope: "course",
       transparent: false,
@@ -754,7 +754,7 @@ export function graphicsCapabilities() {
     },
     requestExample: {
       course: "Augusta National Golf Club",
-      style: "garmin",
+      style: "normal",
       fileType: "png",
       scope: "hole",
       hole: 1,

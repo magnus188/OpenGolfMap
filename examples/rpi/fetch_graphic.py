@@ -23,7 +23,7 @@ def arguments() -> argparse.Namespace:
         default=os.environ.get("OPENGOLFMAP_URL", "http://localhost:3000"),
         help="OpenGolfMap base URL (or set OPENGOLFMAP_URL)",
     )
-    parser.add_argument("--style", default="garmin")
+    parser.add_argument("--style", default="normal")
     parser.add_argument(
         "--distance-unit",
         choices=("yards", "meters"),

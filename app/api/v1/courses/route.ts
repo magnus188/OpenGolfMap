@@ -23,8 +23,8 @@ function linksFor(origin: string, slug: string) {
   return {
     render: `${base}/render.json`,
     quality: `${base}/quality`,
-    holeSvg: `${base}/holes/{n}.svg?theme=garmin&distanceUnit=yards`,
-    courseSvg: `${base}/course.svg?theme=garmin&distanceUnit=yards`,
+    holeSvg: `${base}/holes/{n}.svg?theme=normal&distanceUnit=yards`,
+    courseSvg: `${base}/course.svg?theme=normal&distanceUnit=yards`,
     graphicsBuilder: `${origin}/api/v1/graphics`,
   };
 }

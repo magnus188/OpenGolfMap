@@ -8,7 +8,7 @@ import type { GolfKind, OpenCourse } from "./schema";
 export interface HoleQuality {
   hole: number;
   par?: number;
-  /** The essentials for a Garmin-style rendering. */
+  /** The essentials for the default course rendering. */
   hasGreen: boolean;
   hasTee: boolean;
   hasFairway: boolean;
