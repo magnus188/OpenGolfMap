@@ -36,9 +36,8 @@ h3 { margin-bottom: 8px; font-size: 20px; letter-spacing: -.03em; }
 .button-secondary:hover { border-color: #b8cbbd; }
 .hero-note { margin: 18px 0 0; color: #8b9b92; font-size: 12px; }
 .map-card { border: 1px solid #2a6546; border-radius: 16px; padding: 16px; background: #163527; box-shadow: 0 24px 70px rgba(16, 36, 26, .19); transform: rotate(2deg); }
-.map-card-topline, .map-card-footer { display: flex; justify-content: space-between; color: #b9d5ad; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .1em; }
-.map-card-topline { padding: 3px 3px 13px; }
-.hole-map { display: block; width: 100%; height: auto; }
+.map-card-footer { display: flex; justify-content: space-between; color: #b9d5ad; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .1em; }
+.generated-map { display: block; width: 100%; height: auto; border-radius: 8px; background: #f6f8f4; }
 .map-card-footer { padding: 13px 3px 3px; letter-spacing: 0; text-transform: none; }
 .live-dot { color: var(--gold); }
 .section { padding-block: 92px; border-top: 1px solid var(--line); }

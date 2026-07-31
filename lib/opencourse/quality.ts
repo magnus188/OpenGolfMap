@@ -13,6 +13,8 @@ export interface HoleQuality {
   hasTee: boolean;
   hasFairway: boolean;
   hasHoleLine: boolean;
+  /** Has enough mapped geometry to give the renderer a stable direction. */
+  hasReliableOrientation: boolean;
   /** Feature kinds present on this hole with counts. */
   counts: Partial<Record<GolfKind, number>>;
   /** Kinds a renderer would want that are missing. */
@@ -29,7 +31,7 @@ export interface CourseQuality {
     holes: number;
     features: number;
     unassignedFeatures: number;
-    holesComplete: number; // green + tee + fairway all present
+    holesComplete: number; // every essential feature is present
     holesMissingGreen: number;
     holesMissingHoleLine: number;
   };
@@ -76,6 +78,8 @@ export function courseQuality(course: OpenCourse): CourseQuality {
       hasTee: !!counts.tee,
       hasFairway: !!counts.fairway,
       hasHoleLine: !!counts.hole_line,
+      hasReliableOrientation:
+        !!counts.green && (!!counts.tee || !!counts.hole_line),
       counts,
       missing,
       sources: srcByHole.get(n) ?? { osm: 0, ai: 0 },
@@ -97,7 +101,7 @@ export function courseQuality(course: OpenCourse): CourseQuality {
       features: course.features.features.length,
       unassignedFeatures: unassigned,
       holesComplete: holes.filter(
-        (h) => h.hasGreen && h.hasTee && h.hasFairway
+        (h) => h.hasGreen && h.hasTee && h.hasFairway && h.hasHoleLine
       ).length,
       holesMissingGreen: holes.filter((h) => !h.hasGreen).length,
       holesMissingHoleLine: holes.filter((h) => !h.hasHoleLine).length,

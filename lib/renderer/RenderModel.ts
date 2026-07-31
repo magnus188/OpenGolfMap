@@ -1,4 +1,5 @@
 import type { GolfKind } from "@/lib/opencourse/schema";
+import type { LocalProjection } from "@/lib/compiler/project";
 
 export const DISTANCE_UNITS = ["yards", "meters"] as const;
 export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
@@ -63,6 +64,8 @@ export interface RenderHole {
   handicap?: number;
   /** [minX, minY, width, height] */
   viewBox: [number, number, number, number];
+  /** Reproducible WGS84 -> local-metre transform used by this hole. */
+  projection?: LocalProjection;
   /** Pre-sorted back-to-front by draw order. */
   features: RenderFeature[];
   labels: RenderLabel[];

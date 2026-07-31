@@ -33,4 +33,4 @@ documents to commits.
 - Make sure lint and the production build pass before requesting review.
 
 By contributing, you agree that your contributions may be distributed under
-the MIT License in this repository.
+the Apache License 2.0 in this repository.

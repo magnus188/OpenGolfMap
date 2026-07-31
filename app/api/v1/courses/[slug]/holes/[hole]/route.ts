@@ -77,12 +77,14 @@ export async function GET(
     );
   }
   const transparentBackground = url.searchParams.get("transparent") === "1";
+  const includeLabels = url.searchParams.get("includeLabels") !== "0";
   const svg = renderHoleSvg(renderHole, theme, {
     // PNG rasterization needs an explicit pixel size.
     width: width ?? (wantsPng ? 480 : undefined),
     selectedTee,
     distanceUnit: distanceUnit as DistanceUnit,
     transparentBackground,
+    includeLabels,
     attribution: `${course.name} hole ${holeNumber} — ${course.metadata.attribution}`,
   });
 

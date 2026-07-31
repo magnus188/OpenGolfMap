@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { matchesEtag, strongEtag } from "@/lib/api/cache";
 import { CORS_HEADERS, corsJson, corsOptions } from "@/lib/api/cors";
 import {
   buildGraphic,
@@ -32,13 +33,25 @@ export async function POST(request: Request) {
       typeof asset.body === "string"
         ? asset.body
         : Uint8Array.from(asset.body).buffer;
+    const etag = strongEtag(asset.body);
+    if (matchesEtag(request, etag)) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ...CORS_HEADERS,
+          ETag: etag,
+          "Cache-Control": "public, max-age=300",
+        },
+      });
+    }
 
     return new NextResponse(responseBody, {
       headers: {
         ...CORS_HEADERS,
         "Content-Type": asset.contentType,
         "Content-Disposition": `attachment; filename="${asset.filename}"`,
-        "Cache-Control": "no-store",
+        "Cache-Control": "public, max-age=300",
+        ETag: etag,
         "X-OpenGolfMap-Course": encodeURIComponent(asset.courseName),
         "X-OpenGolfMap-Course-Slug": asset.courseSlug,
         "X-OpenGolfMap-Style": asset.style,

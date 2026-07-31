@@ -9,6 +9,7 @@ import {
   holeNumberFromHoleLineTags,
   holeRefFromFeatureTags,
 } from "@/lib/opencourse/holeTags";
+import { isUsableGeometry } from "@/lib/opencourse/geometry";
 import type { GolfKind, GolfProps, OpenCourse } from "@/lib/opencourse/schema";
 import type {
   DistanceUnit,
@@ -21,7 +22,11 @@ import type {
 import { buildCorridor } from "./corridor";
 import { compareDrawOrder } from "./drawOrder";
 import { buildHoleLabels } from "./labels";
-import { makeProjector, type Projector } from "./project";
+import {
+  EARTH_RADIUS_M,
+  makeProjector,
+  type Projector,
+} from "./project";
 
 type GolfFeature = Feature<Geometry, GolfProps>;
 type Pt = [number, number];
@@ -460,13 +465,14 @@ function compileHole(
   const orient = orientationPoints(projected, greenCenter);
   let cos = 1;
   let sin = 0;
+  let rotationRadians = 0;
   if (orient) {
     const vx = orient.green[0] - orient.tee[0];
     const vy = orient.green[1] - orient.tee[1];
     // Rotate v to point up: target angle -90deg (up is -Y in SVG).
-    const rot = -Math.PI / 2 - Math.atan2(vy, vx);
-    cos = Math.cos(rot);
-    sin = Math.sin(rot);
+    rotationRadians = -Math.PI / 2 - Math.atan2(vy, vx);
+    cos = Math.cos(rotationRadians);
+    sin = Math.sin(rotationRadians);
   }
   const applyRot = (p: Pt): Pt => (orient ? rotate(p, cos, sin) : p);
   const teeR = orient ? applyRot(orient.tee) : null;
@@ -688,6 +694,12 @@ function compileHole(
     par,
     handicap,
     viewBox,
+    projection: {
+      type: "local-equirectangular",
+      origin: { lng: originLng, lat: originLat },
+      earthRadiusMeters: EARTH_RADIUS_M,
+      rotationRadians,
+    },
     features: rendered,
     labels,
     lengthMeters,
@@ -703,6 +715,7 @@ export function compile(course: OpenCourse): RenderModel {
   const unassignedFeatures: GolfFeature[] = [];
 
   for (const f of course.features.features as GolfFeature[]) {
+    if (!isUsableGeometry(f.geometry)) continue;
     const h = f.properties.hole;
     if (h == null) {
       unassignedFeatures.push(f);

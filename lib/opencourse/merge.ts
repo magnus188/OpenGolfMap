@@ -1,6 +1,7 @@
 import * as turf from "@turf/turf";
 import type { Feature, FeatureCollection, Geometry, LineString } from "geojson";
 import { osmIdOf } from "@/lib/osm/toGeoJSON";
+import { isUsableGeometry } from "./geometry";
 import {
   CORRIDOR_OUTLIER_CAPS,
   TEE_LATERAL_CAP_METERS,
@@ -561,6 +562,7 @@ export function mergeOsm(
   const holeCandidates = new Map<number, Candidate[]>();
 
   for (const f of osmGeo.features) {
+    if (!isUsableGeometry(f.geometry)) continue;
     const tags = (f.properties?.tags ??
       // osmtogeojson (non-flat) nests tags; also handle flat props.
       f.properties) as Tags | undefined;

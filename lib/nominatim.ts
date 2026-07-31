@@ -65,6 +65,7 @@ export async function searchGolfCoursesNominatim(
       const lat = parseFloat(p.lat);
       const lng = parseFloat(p.lon);
       return {
+        id: `${p.osm_type!}/${p.osm_id!}`,
         name: p.name || p.display_name || "Golf course",
         displayName: p.display_name ?? p.name ?? "",
         lat,

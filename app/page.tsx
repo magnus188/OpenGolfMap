@@ -31,6 +31,22 @@ export default async function Home() {
           >
             View capabilities
           </a>
+          <a
+            href="https://github.com/magnus188/Opengolf"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-medium text-neutral-700 hover:bg-neutral-50"
+          >
+            GitHub
+          </a>
+          <a
+            href="https://github.com/magnus188/Opengolf/releases"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-medium text-neutral-700 hover:bg-neutral-50"
+          >
+            Releases
+          </a>
         </div>
       </header>
 
@@ -61,9 +77,19 @@ export default async function Home() {
 
       <footer className="mt-auto flex items-center justify-between pt-8 text-xs text-neutral-400">
         <span>Course data © OpenStreetMap contributors (ODbL).</span>
-        <Link href="/docs" className="text-green-700 hover:underline">
-          API docs
-        </Link>
+        <span className="flex items-center gap-3">
+          <Link href="/docs" className="text-green-700 hover:underline">
+            API docs
+          </Link>
+          <a
+            href="https://magnus188.github.io/Opengolf/"
+            target="_blank"
+            rel="noreferrer"
+            className="text-green-700 hover:underline"
+          >
+            Project site
+          </a>
+        </span>
       </footer>
     </main>
   );

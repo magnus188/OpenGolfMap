@@ -8,6 +8,7 @@ import { overpassToGeoJSON } from "@/lib/osm/toGeoJSON";
 import { createEmptyCourse, slugify } from "./create";
 import { mergeOsm } from "./merge";
 import { loadCourse, saveCourse } from "./storage";
+import { validateImportParams } from "./validation";
 
 export interface ImportParams {
   name: string;
@@ -35,6 +36,7 @@ export interface ImportResult {
  * public v1 API.
  */
 export async function importCourse(params: ImportParams): Promise<ImportResult> {
+  validateImportParams(params);
   const slug = params.slug ?? slugify(params.name);
 
   // Prefer an area-scoped query (excludes neighbouring courses); fall back to

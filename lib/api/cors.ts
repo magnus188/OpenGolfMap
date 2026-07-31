@@ -4,9 +4,9 @@ import { NextResponse } from "next/server";
 export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, If-None-Match",
   "Access-Control-Expose-Headers":
-    "Content-Disposition, X-OpenGolfMap-Course, X-OpenGolfMap-Course-Slug, X-OpenGolfMap-Style, X-OpenGolfMap-Format, X-OpenGolfMap-Scope, X-OpenGolfMap-Distance-Unit",
+    "Content-Disposition, ETag, X-OpenGolfMap-Course, X-OpenGolfMap-Course-Slug, X-OpenGolfMap-Style, X-OpenGolfMap-Format, X-OpenGolfMap-Scope, X-OpenGolfMap-Distance-Unit",
 };
 
 export function corsJson(data: unknown, init?: ResponseInit): NextResponse {

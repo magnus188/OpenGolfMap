@@ -7,6 +7,8 @@
 const PHOTON_ENDPOINT = "https://photon.komoot.io/api/";
 
 export interface GolfSearchResult {
+  /** Stable identity for selecting this exact OSM candidate. */
+  id: string;
   name: string;
   displayName: string;
   lat: number;
@@ -99,6 +101,7 @@ async function photonSearch(
     .map((f) => {
       const [lon, lat] = f.geometry.coordinates;
       return {
+        id: `${OSM_TYPE[f.properties.osm_type!]}/${f.properties.osm_id!}`,
         name: f.properties.name || displayNameOf(f.properties) || "Golf course",
         displayName: displayNameOf(f.properties),
         lat,

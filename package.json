@@ -2,16 +2,19 @@
   "name": "opengolfmap",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.6",
     "@turf/turf": "^7.3.5",
-    "next": "16.2.10",
+    "next": "16.2.12",
     "osmtogeojson": "^3.0.0-beta.5",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -23,8 +26,14 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.10",
+    "eslint-config-next": "16.2.12",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.4"
+  },
+  "overrides": {
+    "@xmldom/xmldom": "^0.8.13",
+    "postcss": "^8.5.19",
+    "sharp": "^0.35.3"
   }
 }

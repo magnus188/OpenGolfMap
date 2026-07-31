@@ -64,6 +64,24 @@ export default function DocsPage() {
           >
             Builder capabilities
           </a>
+          {" · "}
+          <a
+            href="https://github.com/magnus188/Opengolf"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-green-700 hover:underline"
+          >
+            GitHub source
+          </a>
+          {" · "}
+          <a
+            href="https://github.com/magnus188/Opengolf/releases"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-green-700 hover:underline"
+          >
+            Releases
+          </a>
         </p>
       </header>
 
@@ -83,6 +101,7 @@ export default function DocsPage() {
     "scope": "hole",
     "hole": 1,
     "distanceUnit": "meters",
+    "includeLabels": false,
     "colors": {
       "fairway": "#54a84f",
       "green": "#91d66f",
@@ -100,8 +119,10 @@ export default function DocsPage() {
           contains an overview, individual hole files, and{" "}
           <code>manifest.json</code>. Optional controls include{" "}
           <code>holes</code>, <code>tee</code>, <code>width</code>, and{" "}
-          <code>transparent</code>. Set <code>distanceUnit</code> to{" "}
-          <code>yards</code> or <code>meters</code>. A semantic{" "}
+          <code>transparent</code> and <code>includeLabels</code> to hide the
+          hole, par, yardage, and distance-marker text. Set{" "}
+          <code>distanceUnit</code> to <code>yards</code> or <code>meters</code>.
+          A semantic{" "}
           <code>colors</code> object can override the preset&apos;s background,
           turf, hazards, labels, pin, distance marks, and selected-tee color.
         </p>
@@ -173,7 +194,8 @@ curl -X POST http://localhost:3000/api/v1/graphics \\
           clipped to the hole corridor, with distance arcs (100/150/200/250
           units), pin flag, and hole number / par / distance. Query params:{" "}
           <code>theme</code> (garmin | minimal | dark | livid, default garmin),{" "}
-          <code>distanceUnit</code> (yards | meters), and <code>width</code>{" "}
+          <code>distanceUnit</code> (yards | meters),{" "}
+          <code>includeLabels=0</code>, and <code>width</code>{" "}
           (pixel width, 16–4096). Use <code>.png</code> for
           embedded clients (Raspberry Pi, e-ink, cart displays) that don&apos;t
           ship an SVG rasterizer — default 480px wide.

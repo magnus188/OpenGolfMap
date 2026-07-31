@@ -173,7 +173,7 @@ export function renderCourseSvg(
   const rows = Math.ceil(holes.length / columns);
   const pagePadding = 40;
   const cellGap = 24;
-  const labelHeight = 28;
+  const labelHeight = opts.includeLabels === false ? 0 : 28;
   const cellWidth = 420;
   const cellHeight = 320;
   const innerPadding = 14;

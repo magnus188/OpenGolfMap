@@ -1,6 +1,8 @@
 import { compile } from "@/lib/compiler";
+import { createHash } from "node:crypto";
 import { slugify } from "@/lib/opencourse/create";
 import { importCourse } from "@/lib/opencourse/importCourse";
+import { courseQuality } from "@/lib/opencourse/quality";
 import type { OpenCourse } from "@/lib/opencourse/schema";
 import { loadCourse } from "@/lib/opencourse/storage";
 import { searchGolfCourses } from "@/lib/photon";
@@ -26,6 +28,7 @@ import {
   type ThemeColorOverrides,
 } from "@/lib/renderer/themeOverrides";
 import { createZipBytes, type ZipFile } from "@/lib/zip";
+import { navigationDocument } from "@/lib/graphics/navigation";
 
 export const GRAPHIC_FORMATS = ["svg", "png", "json"] as const;
 export const GRAPHIC_SCOPES = ["hole", "course", "bundle"] as const;
@@ -53,6 +56,10 @@ export interface GraphicBuildRequest {
   tee?: string | null;
   /** Display labels and distance markers in rendered assets. */
   includeLabels?: boolean;
+  /** Include style-independent geometry in ZIP bundles. Defaults to true. */
+  includeRenderModel?: boolean;
+  /** Include GPS/navigation geometry in ZIP bundles. Defaults to true. */
+  includeNavigation?: boolean;
   distanceUnit?: DistanceUnit;
   /** Semantic flat-colour overrides applied on top of the chosen style. */
   colors?: ThemeColorOverrides;
@@ -72,6 +79,8 @@ export interface NormalizedGraphicRequest {
   tee?: string | null;
   distanceUnit: DistanceUnit;
   includeLabels: boolean;
+  includeRenderModel: boolean;
+  includeNavigation: boolean;
   colors: ThemeColorOverrides;
   transparent: boolean;
   autoImport: boolean;
@@ -236,6 +245,10 @@ export function parseGraphicBuildRequest(
   }
   const colors = parseColorOverrides(body);
   const includeLabels = optionalBoolean(body, "includeLabels") ?? true;
+  const includeRenderModel =
+    optionalBoolean(body, "includeRenderModel") ?? true;
+  const includeNavigation =
+    optionalBoolean(body, "includeNavigation") ?? true;
   const transparent = optionalBoolean(body, "transparent") ?? false;
   const autoImport = optionalBoolean(body, "autoImport") ?? true;
 
@@ -301,6 +314,8 @@ export function parseGraphicBuildRequest(
     tee,
     distanceUnit: distanceUnit as DistanceUnit,
     includeLabels,
+    includeRenderModel,
+    includeNavigation,
     colors,
     transparent,
     autoImport,
@@ -518,20 +533,19 @@ async function bundleAsset(
       1600
     )
   );
+  const courseContent =
+    request.format === "png" ? await rasterize(overviewSvg) : overviewSvg;
   const files: ZipFile[] = [
-    {
-      name: `course.${extension}`,
-      content:
-        request.format === "png"
-          ? await rasterize(overviewSvg)
-          : overviewSvg,
-    },
+    { name: `course.${extension}`, content: courseContent },
   ];
   const manifestAssets: Array<{
-    kind: "course" | "hole";
+    kind: "course" | "hole" | "render-model" | "navigation";
     hole?: number;
     file: string;
     width: number | null;
+    mediaType: string;
+    byteSize: number;
+    sha256: string;
   }> = [
     {
       kind: "course",
@@ -539,6 +553,10 @@ async function bundleAsset(
       width:
         request.width ??
         (request.format === "png" ? 1600 : null),
+      mediaType:
+        request.format === "png" ? "image/png" : "image/svg+xml",
+      byteSize: byteLength(courseContent),
+      sha256: sha256(courseContent),
     },
   ];
 
@@ -553,10 +571,9 @@ async function bundleAsset(
         480
       )
     );
-    files.push({
-      name: filename,
-      content: request.format === "png" ? await rasterize(svg) : svg,
-    });
+    const content =
+      request.format === "png" ? await rasterize(svg) : svg;
+    files.push({ name: filename, content });
     manifestAssets.push({
       kind: "hole",
       hole: hole.number,
@@ -564,15 +581,71 @@ async function bundleAsset(
       width:
         request.width ??
         (request.format === "png" ? 480 : null),
+      mediaType:
+        request.format === "png" ? "image/png" : "image/svg+xml",
+      byteSize: byteLength(content),
+      sha256: sha256(content),
     });
   }
 
+  if (request.includeRenderModel) {
+    const filename = "render-model.json";
+    const content = JSON.stringify(
+      {
+        schemaVersion: "2",
+        course: {
+          ...model.course,
+          location: course.location,
+          version: course.version,
+          updatedAt: course.metadata.updatedAt,
+        },
+        scope: "course",
+        distanceUnit: request.distanceUnit,
+        model,
+        attribution: course.metadata.attribution,
+      },
+      null,
+      2
+    );
+    files.push({ name: filename, content });
+    manifestAssets.push({
+      kind: "render-model",
+      file: filename,
+      width: null,
+      mediaType: "application/json",
+      byteSize: byteLength(content),
+      sha256: sha256(content),
+    });
+  }
+
+  if (request.includeNavigation) {
+    const filename = "navigation.json";
+    const content = JSON.stringify(navigationDocument(course, model), null, 2);
+    files.push({ name: filename, content });
+    manifestAssets.push({
+      kind: "navigation",
+      file: filename,
+      width: null,
+      mediaType: "application/json",
+      byteSize: byteLength(content),
+      sha256: sha256(content),
+    });
+  }
+
+  const quality = courseQuality(course);
   files.unshift({
     name: "manifest.json",
     content: JSON.stringify(
       {
-        schemaVersion: "1",
-        course: { name: course.name, slug: course.slug },
+        schemaVersion: "2",
+        course: {
+          name: course.name,
+          slug: course.slug,
+          location: course.location,
+          formatVersion: course.version,
+          version: course.metadata.updatedAt,
+          updatedAt: course.metadata.updatedAt,
+        },
         style: theme.id,
         assetFormat: request.format,
         transparent: request.transparent,
@@ -581,6 +654,24 @@ async function bundleAsset(
         tee: request.tee ?? null,
         distanceUnit: request.distanceUnit,
         colors: request.colors,
+        included: {
+          renderModel: request.includeRenderModel,
+          navigation: request.includeNavigation,
+        },
+        quality: {
+          score: quality.score,
+          totals: quality.totals,
+          holes: quality.holes.map((hole) => ({
+            hole: hole.hole,
+            missing: hole.missing,
+          })),
+        },
+        licensing: {
+          dataLicense: "ODbL-1.0",
+          attribution: course.metadata.attribution,
+          source: "OpenStreetMap",
+        },
+        // Retained for schema-v1 clients.
         attribution: course.metadata.attribution,
         assets: manifestAssets,
       },
@@ -600,6 +691,20 @@ async function bundleAsset(
     scope: "bundle",
     distanceUnit: request.distanceUnit,
   };
+}
+
+function bytesOf(content: string | Uint8Array): Uint8Array {
+  return typeof content === "string"
+    ? new TextEncoder().encode(content)
+    : content;
+}
+
+function byteLength(content: string | Uint8Array): number {
+  return bytesOf(content).byteLength;
+}
+
+function sha256(content: string | Uint8Array): string {
+  return createHash("sha256").update(bytesOf(content)).digest("hex");
 }
 
 export async function buildGraphic(
@@ -640,6 +745,8 @@ export function graphicsCapabilities() {
       scope: "course",
       transparent: false,
       includeLabels: true,
+      includeRenderModel: true,
+      includeNavigation: true,
       distanceUnit: "yards",
       autoImport: true,
       pngHoleWidth: 480,

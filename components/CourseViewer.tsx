@@ -506,11 +506,13 @@ export function CourseViewer({ model }: Props) {
               >
                 {downloadError ??
                   downloadMessage ??
-                  (exportCanvas === "transparent"
-                    ? "Transparent removes the background and leaves only the course graphics."
-                    : "Map includes the selected theme background.")}
-                {exportLabels === "clean" &&
-                  " Labels and par are hidden from the download."}
+                  <>
+                    {exportCanvas === "transparent"
+                      ? "Transparent removes the background and leaves only the course graphics."
+                      : "Map includes the selected theme background."}
+                    {exportLabels === "clean" &&
+                      " Labels and par are hidden from the download."}
+                  </>}
               </p>
             </div>
           </details>

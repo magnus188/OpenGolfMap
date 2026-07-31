@@ -46,6 +46,86 @@ export async function GET(request: Request) {
             },
           },
         },
+        "/api/v1/courses/search": {
+          get: {
+            operationId: "searchCourses",
+            summary: "Search selectable OpenStreetMap golf-course candidates",
+            parameters: [
+              {
+                name: "q",
+                in: "query",
+                required: true,
+                schema: { type: "string", minLength: 2, maxLength: 160 },
+              },
+            ],
+            responses: {
+              "200": {
+                description: "Candidates; no course is imported by this call",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["query", "results"],
+                      properties: {
+                        query: { type: "string" },
+                        results: {
+                          type: "array",
+                          items: { $ref: "#/components/schemas/CourseCandidate" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              "400": { description: "Invalid query" },
+              "502": { description: "Search provider failed" },
+            },
+          },
+        },
+        "/api/v1/courses": {
+          get: {
+            operationId: "listCourses",
+            summary: "List imported courses",
+            responses: {
+              "200": { description: "Imported course summaries" },
+            },
+          },
+          post: {
+            operationId: "importCourse",
+            summary: "Import an exact candidate or preserve legacy query import",
+            requestBody: {
+              required: true,
+              content: {
+                "application/json": {
+                  schema: {
+                    oneOf: [
+                      {
+                        type: "object",
+                        required: ["candidate"],
+                        properties: {
+                          candidate: {
+                            $ref: "#/components/schemas/CourseCandidate",
+                          },
+                        },
+                      },
+                      {
+                        type: "object",
+                        required: ["query"],
+                        properties: { query: { type: "string" } },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+            responses: {
+              "200": { description: "Existing candidate imported or refreshed" },
+              "400": { description: "Invalid selection" },
+              "404": { description: "No matching course" },
+              "502": { description: "OSM import failed" },
+            },
+          },
+        },
         "/api/v1/graphics": {
           get: {
             operationId: "getGraphicsCapabilities",
@@ -184,6 +264,18 @@ export async function GET(request: Request) {
                 description:
                   "Include hole, par, yardage, and distance-marker labels in SVG, PNG, and ZIP assets",
               },
+              includeRenderModel: {
+                type: "boolean",
+                default: true,
+                description:
+                  "Include render-model.json in ZIP bundles",
+              },
+              includeNavigation: {
+                type: "boolean",
+                default: true,
+                description:
+                  "Include navigation.json with WGS84 and local transforms in ZIP bundles",
+              },
               transparent: { type: "boolean", default: false },
               autoImport: {
                 type: "boolean",
@@ -208,6 +300,43 @@ export async function GET(request: Request) {
                 },
               ])
             ),
+          },
+          CourseCandidate: {
+            type: "object",
+            additionalProperties: false,
+            required: [
+              "id",
+              "name",
+              "displayName",
+              "lat",
+              "lng",
+              "bbox",
+              "osmType",
+              "osmId",
+            ],
+            properties: {
+              id: {
+                type: "string",
+                pattern: "^(node|way|relation)/[0-9]+$",
+              },
+              name: { type: "string" },
+              displayName: { type: "string" },
+              lat: { type: "number", minimum: -90, maximum: 90 },
+              lng: { type: "number", minimum: -180, maximum: 180 },
+              bbox: {
+                type: "array",
+                minItems: 4,
+                maxItems: 4,
+                items: { type: "number" },
+                description: "[south, west, north, east]",
+              },
+              osmType: {
+                type: "string",
+                enum: ["node", "way", "relation"],
+              },
+              osmId: { type: "integer", minimum: 1 },
+              country: { type: "string" },
+            },
           },
           Health: {
             type: "object",

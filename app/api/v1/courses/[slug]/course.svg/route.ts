@@ -57,11 +57,13 @@ export async function GET(
     );
   }
   const transparentBackground = url.searchParams.get("transparent") === "1";
+  const includeLabels = url.searchParams.get("includeLabels") !== "0";
   const svg = renderCourseSvg(model.holes, theme, {
     width,
     selectedTee,
     distanceUnit: distanceUnit as DistanceUnit,
     transparentBackground,
+    includeLabels,
     attribution: `${course.name} — ${course.metadata.attribution}`,
   });
 
