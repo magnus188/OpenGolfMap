@@ -21,13 +21,13 @@ export default async function CoursePage({
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
       <Link
-        href="/"
+        href="/demo"
         className="group inline-flex w-fit items-center gap-1.5 text-sm font-medium text-neutral-500 transition hover:text-green-700"
       >
         <span aria-hidden className="transition-transform group-hover:-translate-x-0.5">
           ←
         </span>
-        All courses
+        Search courses
       </Link>
 
       <header className="flex items-start justify-between gap-4">

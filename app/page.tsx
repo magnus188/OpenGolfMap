@@ -1,95 +1,102 @@
 import Link from "next/link";
+import { HomePreview } from "@/components/HomePreview";
 import { SearchBox } from "@/components/SearchBox";
-import { listCourses } from "@/lib/opencourse/storage";
 
-export const dynamic = "force-dynamic";
+const demoHref = "/demo";
 
-export default async function Home() {
-  const courses = await listCourses();
+export default function Home() {
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-16">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-neutral-900">
-          OpenGolfMap
-        </h1>
-        <p className="mt-2 text-neutral-600">
-          API-first golf graphics for Raspberry Pi displays, embedded clients,
-          and apps. Search a course below to preview the same renderer exposed
-          by the public graphics builder.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3 text-sm">
-          <Link
-            href="/docs"
-            className="rounded-md bg-green-700 px-3 py-2 font-medium text-white hover:bg-green-800"
-          >
-            Explore the API
+    <main className="landing-page">
+      <header className="landing-nav">
+        <div className="landing-shell landing-nav-inner">
+          <Link href="/" className="landing-logo">
+            OpenGolfMap
           </Link>
-          <a
-            href="/api/v1/graphics"
-            className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-medium text-neutral-700 hover:bg-neutral-50"
-          >
-            View capabilities
-          </a>
-          <a
-            href="https://github.com/magnus188/Opengolf"
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-medium text-neutral-700 hover:bg-neutral-50"
-          >
-            GitHub
-          </a>
-          <a
-            href="https://github.com/magnus188/Opengolf/releases"
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-medium text-neutral-700 hover:bg-neutral-50"
-          >
-            Releases
-          </a>
+          <nav className="landing-links" aria-label="Primary navigation">
+            <Link href="/docs">Documentation</Link>
+            <a
+              href="https://github.com/magnus188/Opengolf"
+              target="_blank"
+              rel="noreferrer"
+            >
+              View on GitHub
+            </a>
+          </nav>
+          <Link href={demoHref} className="landing-demo-link">
+            Open demo
+          </Link>
         </div>
       </header>
 
-      <SearchBox />
+      <div className="landing-shell">
+        <section className="landing-hero" aria-labelledby="hero-title">
+          <div className="landing-hero-copy">
+            <h1 id="hero-title">
+              <span>Golf course graphics,</span>
+              <span>from OpenStreetMap.</span>
+            </h1>
+            <p>
+              Search for a course, inspect a real hole map, and export clear
+              graphics for your golf app, display, or cart.
+            </p>
+            <div className="landing-actions">
+              <a
+                href="#course-search"
+                className="landing-button landing-button-primary"
+              >
+                Find a course
+              </a>
+              <Link href={demoHref} className="landing-button landing-button-secondary">
+                Open demo
+              </Link>
+            </div>
+          </div>
 
-      {courses.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">
-            Imported courses
-          </h2>
-          <ul className="divide-y divide-neutral-200 overflow-hidden rounded-lg border border-neutral-200 bg-white">
-            {courses.map((c) => (
-              <li key={c.slug}>
-                <Link
-                  href={`/course/${c.slug}`}
-                  className="flex items-center justify-between px-4 py-3 hover:bg-neutral-50"
-                >
-                  <span className="font-medium text-neutral-900">{c.name}</span>
-                  <span className="text-xs text-neutral-500">
-                    {c.holes} holes
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <HomePreview />
         </section>
-      )}
 
-      <footer className="mt-auto flex items-center justify-between pt-8 text-xs text-neutral-400">
-        <span>Course data © OpenStreetMap contributors (ODbL).</span>
-        <span className="flex items-center gap-3">
-          <Link href="/docs" className="text-green-700 hover:underline">
-            API docs
-          </Link>
-          <a
-            href="https://magnus188.github.io/Opengolf/"
-            target="_blank"
-            rel="noreferrer"
-            className="text-green-700 hover:underline"
-          >
+        <section id="course-search" className="landing-search" aria-labelledby="course-search-title">
+          <div>
+            <h2 id="course-search-title">Search a golf course</h2>
+            <p>Find a course from OpenStreetMap and open its map.</p>
+          </div>
+          <div className="landing-search-control">
+            <SearchBox />
+          </div>
+        </section>
+
+        <section className="landing-info" aria-labelledby="about-title">
+          <div>
+            <p className="landing-eyebrow">Open source course graphics</p>
+            <h2 id="about-title">One simple tool for golf maps.</h2>
+            <p>
+              OpenGolfMap turns OpenStreetMap golf data into downloadable hole
+              maps and course graphics. The demo is the same course viewer you
+              can use for your own searches.
+            </p>
+          </div>
+          <div className="landing-info-actions">
+            <Link href={demoHref}>View the demo <span aria-hidden="true">→</span></Link>
+            <a
+              href="https://github.com/magnus188/Opengolf"
+              target="_blank"
+              rel="noreferrer"
+            >
+              View on GitHub <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </section>
+      </div>
+
+      <footer className="landing-footer">
+        <div className="landing-shell landing-footer-inner">
+          <span>OpenGolfMap</span>
+          <span>Course data © OpenStreetMap contributors (ODbL).</span>
+          <a href="https://magnus188.github.io/Opengolf/" target="_blank" rel="noreferrer">
             Project site
           </a>
-        </span>
+        </div>
       </footer>
     </main>
   );

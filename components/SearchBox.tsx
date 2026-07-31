@@ -97,8 +97,8 @@ export function SearchBox() {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search for a golf course…"
+        aria-label="Search by course or place"
         className="w-full rounded-lg border border-neutral-300 bg-white px-4 py-3 text-neutral-900 shadow-sm outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/30"
-        autoFocus
       />
 
       {loading && (
