@@ -46,6 +46,17 @@ describe("OpenGolfMap bundle schema v2", () => {
     expect(request.includeRenderModel).toBe(true);
   });
 
+  it("accepts the caddie navigation style", () => {
+    const request = parseGraphicBuildRequest({
+      course: "Fixture Golf Club",
+      style: "caddie",
+      fileType: "svg",
+      hole: 1,
+      distanceUnit: "meters",
+    });
+    expect(request.style).toBe("caddie");
+  });
+
   it("includes verified semantic and navigation assets", async () => {
     const request = parseGraphicBuildRequest({
       course: completeCourse.slug,
@@ -110,6 +121,6 @@ describe("OpenGolfMap bundle schema v2", () => {
           fileType: "zip",
         })
       )
-    ).rejects.toMatchObject<Partial<GraphicsBuilderError>>({ status: 422 });
+    ).rejects.toMatchObject({ status: 422 } satisfies Partial<GraphicsBuilderError>);
   });
 });

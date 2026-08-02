@@ -161,6 +161,73 @@ function buildDistanceMarker(
 ): SvgElement[] {
   const marker = theme.distanceMarker;
   const tone = marker.tones[arc.label] ?? marker.fallback;
+
+  if (marker.presentation === "waypoint") {
+    const unit = arc.unit === "meters" ? "m" : "yds";
+    const label = `${arc.label} ${unit}`;
+    const width = Math.max(38, label.length * 5.4 + 13) * k;
+    const height = 15 * k;
+    const radius = 4.9 * k;
+    const labelCenterY = arc.y + 16 * k;
+    const left = arc.x - width / 2;
+    const top = labelCenterY - height / 2;
+
+    return [
+      {
+        tag: "rect",
+        attrs: {
+          class: "ogm-distance-marker-shadow",
+          x: left + 1.2 * k,
+          y: top + 1.8 * k,
+          width,
+          height,
+          rx: 4.2 * k,
+          ry: 4.2 * k,
+          fill: marker.shadow,
+        },
+      },
+      {
+        tag: "rect",
+        attrs: {
+          class: "ogm-distance-marker",
+          x: left,
+          y: top,
+          width,
+          height,
+          rx: 4.2 * k,
+          ry: 4.2 * k,
+          fill: tone.fill,
+        },
+      },
+      {
+        tag: "text",
+        attrs: {
+          class: "ogm-distance-marker-value",
+          x: arc.x,
+          y: labelCenterY + 3.35 * k,
+          "font-size": 8.4 * k,
+          "font-weight": 600,
+          fill: tone.text,
+          "text-anchor": "middle",
+          "font-family": "system-ui, sans-serif",
+        },
+        content: label,
+      },
+      {
+        tag: "circle",
+        attrs: {
+          class: "ogm-distance-waypoint",
+          cx: arc.x,
+          cy: arc.y,
+          r: radius,
+          fill: marker.waypointFill ?? "#ffffff",
+          stroke: marker.outline,
+          "stroke-width": 1.35 * k,
+        },
+      },
+    ];
+  }
+
   const width = 34 * k;
   const height = 16 * k;
   const radius = height / 2;
@@ -396,7 +463,7 @@ export function buildSvgElements(
 
   // Distance arcs above features, below labels.
   const distanceArcs = arcsForUnit(hole, distanceUnit);
-  for (const arc of distanceArcs) {
+  for (const arc of theme.distanceMarker.showArcs === false ? [] : distanceArcs) {
     const tone =
       theme.distanceMarker.tones[arc.label] ??
       theme.distanceMarker.fallback;

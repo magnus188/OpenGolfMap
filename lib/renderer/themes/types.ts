@@ -86,6 +86,12 @@ export interface DistanceMarkerTone {
 }
 
 export interface DistanceMarkerStyle {
+  /** Visual treatment for distance points; defaults to the coloured yardage badge. */
+  presentation?: "badge" | "waypoint";
+  /** Some navigation-style themes use points on the play line without cross-fairway arcs. */
+  showArcs?: boolean;
+  /** Waypoint dot fill; only used when presentation is `waypoint`. */
+  waypointFill?: string;
   /** Thin ring around each badge. */
   outline: string;
   /** Soft offset shadow behind each badge. */
